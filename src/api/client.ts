@@ -152,7 +152,13 @@ function loadState(): SandboxState {
     if (!raw) return seed;
     const saved = JSON.parse(raw) as SandboxState;
     if (!Array.isArray(saved.visits) || !Array.isArray(saved.items) || !Array.isArray(saved.staff)) return seed;
-    return { ...seed, ...saved, staff: seed.staff, items: mergeById(seed.items, saved.items) };
+    return {
+      ...seed,
+      ...saved,
+      staff: seed.staff,
+      items: mergeById(seed.items, saved.items),
+      sets: Array.isArray(saved.sets) ? mergeById(seed.sets, saved.sets) : seed.sets,
+    };
   } catch {
     return seed;
   }

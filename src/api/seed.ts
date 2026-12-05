@@ -36,6 +36,9 @@ const ready = pieceRun(101, "SET-00287", "packed_in_set", "warehouse_laundry_sit
 const loose = pieceRun(201, null, "clean_available", "warehouse_laundry_site", "verified");
 const looseQueen = pieceRun(260, null, "clean_available", "warehouse_laundry_site", "verified", "queen");
 const finalSet = pieceRun(301, "SET-00310", "with_customer_inferred", "with_customer", "inferred");
+const readyKingA = pieceRun(411, "SET-00411", "packed_in_set", "warehouse_laundry_site", "verified");
+const readyKingB = pieceRun(431, "SET-00412", "packed_in_set", "warehouse_laundry_site", "verified");
+const readyQueen = pieceRun(451, "SET-00413", "packed_in_set", "warehouse_laundry_site", "verified", "queen");
 
 const staff: StaffUser[] = [
   { id: "staff-maid", name: "Maid 1", role: "maid", teamId: "team-1", siteId: "dubai-pilot" },
@@ -45,6 +48,18 @@ const staff: StaffUser[] = [
 
 function visit(entry: ServiceVisit): ServiceVisit {
   return entry;
+}
+
+function readyBriefcase(id: string, packageLabel: "King" | "Queen", members: InventoryItem[]) {
+  return {
+    id,
+    packageLabel,
+    status: "ready_unallocated" as const,
+    memberIds: members.map((item) => item.id),
+    customerLabel: null,
+    visitId: null,
+    version: 1,
+  };
 }
 
 const visits: ServiceVisit[] = [
@@ -110,6 +125,9 @@ export function createSeed(): SandboxState {
       ...loose,
       ...looseQueen,
       ...finalSet,
+      ...readyKingA,
+      ...readyKingB,
+      ...readyQueen,
       {
         id: "ITM-000208",
         type: "Pillowcase",
@@ -159,6 +177,9 @@ export function createSeed(): SandboxState {
         visitId: "VIS-2026-000125",
         version: 1,
       },
+      readyBriefcase("SET-00411", "King", readyKingA),
+      readyBriefcase("SET-00412", "King", readyKingB),
+      readyBriefcase("SET-00413", "Queen", readyQueen),
     ],
     bags: [
       { id: "BAG-0002", status: "empty_available_sanitised", cargoSetId: null, cargoType: "none", visitId: null, version: 1 },
