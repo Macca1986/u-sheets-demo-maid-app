@@ -29,22 +29,36 @@ export async function readVideoFrame(
   if (detector) {
     try {
       const codes = await detector.detect(video);
-      return codes[0]?.rawValue ?? null;
+      if (codes[0]?.rawValue) return codes[0].rawValue;
     } catch {
-      return null;
+      // The phone scanner can miss a code shown on a screen. The software decoder still runs.
     }
   }
 
   if (!ctx) return null;
-  const scale = Math.min(1, 480 / video.videoWidth);
-  const width = Math.max(1, Math.round(video.videoWidth * scale));
-  const height = Math.max(1, Math.round(video.videoHeight * scale));
+  const center = decodeRegion(video, canvas, ctx, 0.62);
+  if (center) return center;
+  return decodeRegion(video, canvas, ctx, 1);
+}
+
+function decodeRegion(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  fraction: number,
+): string | null {
+  const cropWidth = Math.max(1, Math.round(video.videoWidth * fraction));
+  const cropHeight = Math.max(1, Math.round(video.videoHeight * fraction));
+  const originX = Math.round((video.videoWidth - cropWidth) / 2);
+  const originY = Math.round((video.videoHeight - cropHeight) / 2);
+  const scale = Math.min(1, 1200 / Math.max(cropWidth, cropHeight));
+  const width = Math.max(1, Math.round(cropWidth * scale));
+  const height = Math.max(1, Math.round(cropHeight * scale));
   canvas.width = width;
   canvas.height = height;
-  ctx.drawImage(video, 0, 0, width, height);
+  ctx.drawImage(video, originX, originY, cropWidth, cropHeight, 0, 0, width, height);
   const image = ctx.getImageData(0, 0, width, height);
-  const code = jsQR(image.data, width, height, { inversionAttempts: "attemptBoth" });
-  return code?.data ?? null;
+  return jsQR(image.data, width, height, { inversionAttempts: "attemptBoth" })?.data ?? null;
 }
 
 export async function readImageFile(file: File): Promise<string | null> {

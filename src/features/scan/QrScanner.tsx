@@ -33,7 +33,7 @@ export function QrScanner({ active, paused, onCode }: QrScannerProps) {
         {status === "live" && !paused && <div className="scanline" aria-hidden="true" />}
         <p className="finder-caption">
           {status === "starting" && "Starting camera…"}
-          {status === "live" && (paused ? "Code read" : "Hold the tag inside the frame")}
+          {status === "live" && (paused ? "Code read" : "Fill the frame with one code")}
           {status === "error" && error}
         </p>
       </div>

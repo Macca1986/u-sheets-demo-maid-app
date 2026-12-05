@@ -11,9 +11,10 @@ export function CodesScreen({ onIdentify }: { onIdentify: (payload: string) => v
       const entries = await Promise.all(
         SAMPLE_CODES.map(async (code) => {
           const url = await toDataURL(code.payload, {
-            margin: 1,
-            width: 280,
-            color: { dark: "#0b1f33", light: "#ffffff" },
+            errorCorrectionLevel: "H",
+            margin: 4,
+            width: 640,
+            color: { dark: "#000000", light: "#ffffff" },
           });
           return [code.payload, url] as const;
         }),
@@ -28,12 +29,14 @@ export function CodesScreen({ onIdentify }: { onIdentify: (payload: string) => v
   return (
     <div className="screen">
       <div className="pad stack">
-        <p className="lede">Open this tab on a computer and scan a code with the phone. Or identify it on this device.</p>
+        <p className="lede">
+          Open this tab on the laptop. On the phone, open Scan and hold the camera so one code fills the frame. A hand’s width away is close enough.
+        </p>
         <ul className="tag-list">
           {SAMPLE_CODES.map((code) => (
             <li key={code.payload} className="tag-card">
               {urls[code.payload] ? (
-                <img src={urls[code.payload]} width={96} height={96} alt="" />
+                <img className="qr-image" src={urls[code.payload]} alt="" />
               ) : (
                 <div className="qr-fallback" />
               )}
