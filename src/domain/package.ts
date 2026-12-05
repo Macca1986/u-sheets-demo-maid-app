@@ -1,3 +1,13 @@
+export type BedSize = "king" | "queen";
+
+export function sizeLabel(size: BedSize): string {
+  return size === "king" ? "King" : "Queen";
+}
+
+export function labelSize(label: string): BedSize {
+  return label.toLowerCase().startsWith("queen") ? "queen" : "king";
+}
+
 export const KING_LINES = [
   { category: "fitted", label: "Fitted sheet", count: 1 },
   { category: "flat", label: "Flat sheet", count: 1 },

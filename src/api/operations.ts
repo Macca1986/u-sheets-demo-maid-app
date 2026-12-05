@@ -1,5 +1,5 @@
 import { outcomeLabel } from "../domain/labels.ts";
-import { categoryDecision, KING_LINES, packageComplete } from "../domain/package.ts";
+import { categoryDecision, KING_LINES, labelSize, packageComplete, sizeLabel, type BedSize } from "../domain/package.ts";
 import { parseQr } from "../domain/qr.ts";
 import type {
   ActionError,
@@ -28,14 +28,15 @@ const ACTIVE_SET = new Set([
   "exception",
 ]);
 
-export function startAssembly(state: SandboxState, user: StaffUser): Outcome {
+export function startAssembly(state: SandboxState, user: StaffUser, size: BedSize = "king"): Outcome {
   if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff assemble a set.");
   const open = state.sets.find((set) => set.status === "assembling");
   if (open) return note(state, user, `${open.id} is already open. Keep scanning pieces into it.`);
-  if (!enoughLoose(state)) {
-    return deny(state, user, "INVALID_PACKAGE_CONTENTS", "Not enough clean king pieces to assemble a set.");
+  if (!enoughLoose(state, size)) {
+    return deny(state, user, "INVALID_PACKAGE_CONTENTS", `Not enough clean ${size} pieces to assemble a briefcase.`);
   }
   const id = `SET-${String(state.nextSet).padStart(5, "0")}`;
+  const label = sizeLabel(size);
   const next: SandboxState = {
     ...state,
     nextSet: state.nextSet + 1,
@@ -43,7 +44,7 @@ export function startAssembly(state: SandboxState, user: StaffUser): Outcome {
       ...state.sets,
       {
         id,
-        packageLabel: "King",
+        packageLabel: label,
         status: "assembling",
         memberIds: [],
         customerLabel: null,
@@ -52,7 +53,7 @@ export function startAssembly(state: SandboxState, user: StaffUser): Outcome {
       },
     ],
   };
-  return save(next, user, `${id} is open. Scan each king piece. It has no bag and no customer yet.`);
+  return save(next, user, `${id} is open. Scan each ${size} piece. It has no bag and no customer yet.`);
 }
 
 export function addItemToDraft(state: SandboxState, user: StaffUser, raw: string, clientEventId?: string): Outcome {
@@ -71,13 +72,14 @@ export function addItemToDraft(state: SandboxState, user: StaffUser, raw: string
   if (draft.memberIds.includes(item.id)) {
     return deny(state, user, "ALREADY_SCANNED", `${item.id} is already in ${draft.id}.`, clientEventId);
   }
-  if (item.size !== "king") {
-    return deny(state, user, "INVALID_PACKAGE_CONTENTS", "This piece is not king size.", clientEventId);
+  const size = labelSize(draft.packageLabel);
+  if (item.size !== size) {
+    return deny(state, user, "INVALID_PACKAGE_CONTENTS", `This piece is not ${size} size.`, clientEventId);
   }
   const categories = categoriesOf(state, draft.memberIds);
   const decision = categoryDecision(categories, item.category);
   if (decision === "unknown") {
-    return deny(state, user, "INVALID_PACKAGE_CONTENTS", "This piece is not part of a king set.", clientEventId);
+    return deny(state, user, "INVALID_PACKAGE_CONTENTS", `This piece is not part of a ${size} set.`, clientEventId);
   }
   if (decision === "full") {
     const line = KING_LINES.find((entry) => entry.category === item.category);
@@ -179,6 +181,22 @@ export function reserveSet(
   if (expectedSetVersion !== undefined && set.version !== expectedSetVersion) {
     return deny(state, user, "STATE_CONFLICT", "This set changed. Refresh it and try the reservation again.");
   }
+  if (set.status === "packed_in_bag") {
+    const bag = state.bags.find((entry) => entry.cargoSetId === set.id && entry.status === "packed_clean");
+    if (!bag || bag.visitId) return deny(state, user, "STATE_CONFLICT", "This packed set is already on a delivery.");
+    if (!visit.packageLabel.startsWith(set.packageLabel)) {
+      return deny(state, user, "INVALID_PACKAGE_CONTENTS", "That set is the wrong package for this visit.");
+    }
+    const linked = updateVisit(
+      updateBag(updateSet(state, { ...set, visitId: visit.id, version: set.version + 1 }), {
+        ...bag,
+        visitId: visit.id,
+        version: bag.version + 1,
+      }),
+      { ...visit, outboundSetId: set.id, bagId: bag.id },
+    );
+    return save(linked, user, `${set.id} in ${bag.id} is allocated to ${visit.customerLabel}. The driver can load it.`);
+  }
   if (set.status !== "ready_unallocated") {
     return deny(state, user, "STATE_CONFLICT", "Only a ready set with no bag can be reserved.");
   }
@@ -255,6 +273,40 @@ export function assignBag(
   return save(next, user, `${bag.id} is carrying clean ${set.id} for ${visit.id}.`, clientEventId);
 }
 
+export function packReadySet(state: SandboxState, user: StaffUser, setRaw: string, bagRaw: string, clientEventId?: string): Outcome {
+  const replayed = replay(state, clientEventId);
+  if (replayed) return replayed;
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff pack a bag.", clientEventId);
+  const setParsed = parseQr(setRaw);
+  const bagParsed = parseQr(bagRaw);
+  if (!setParsed.ok || setParsed.kind !== "SET") {
+    return deny(state, user, "WRONG_QR_TYPE", "Scan the ready SET tag first.", clientEventId);
+  }
+  if (!bagParsed.ok || bagParsed.kind !== "BAG") {
+    return deny(state, user, "WRONG_QR_TYPE", "Scan a BAG tag for the empty bag.", clientEventId);
+  }
+  const set = state.sets.find((entry) => entry.id === setParsed.id);
+  const bag = state.bags.find((entry) => entry.id === bagParsed.id);
+  if (!set || !bag) return deny(state, user, "UNKNOWN_QR", "That tag is not in the sandbox.", clientEventId);
+  if (bag.cargoSetId === set.id && bag.status === "packed_clean") {
+    return note(state, user, `${set.id} is already in ${bag.id}. The driver can load it.`, clientEventId);
+  }
+  if (set.status !== "ready_unallocated") {
+    return deny(state, user, "STATE_CONFLICT", "Scan a ready set that is not already in a bag.", clientEventId);
+  }
+  const bagBlock = cleanBagBlock(bag);
+  if (bagBlock) return deny(state, user, bagBlock.code, bagBlock.message, clientEventId);
+  const next = updateBag(updateSet(state, { ...set, status: "packed_in_bag", version: set.version + 1 }), {
+    ...bag,
+    status: "packed_clean",
+    cargoSetId: set.id,
+    cargoType: "clean_set",
+    visitId: null,
+    version: bag.version + 1,
+  });
+  return save(next, user, `${set.id} is in ${bag.id}. It is ready for delivery and the driver can load it.`, clientEventId);
+}
+
 export function assignCollectionBag(state: SandboxState, user: StaffUser, visitId: string, bagRaw: string): Outcome {
   if (user.role !== "warehouse") {
     return deny(state, user, "NOT_AUTHORISED", "Warehouse staff assign a collection bag.");
@@ -293,7 +345,19 @@ export function loadBag(state: SandboxState, user: StaffUser, raw: string, clien
   const parsed = parseQr(raw);
   if (!parsed.ok || parsed.kind !== "BAG") return deny(state, user, "WRONG_QR_TYPE", "Scan a BAG tag to load it.", clientEventId);
   const bag = state.bags.find((entry) => entry.id === parsed.id);
-  if (!bag || !bag.visitId) return deny(state, user, "WRONG_VISIT", "This bag is not on your route.", clientEventId);
+  if (!bag) return deny(state, user, "UNKNOWN_QR", "That bag is not in the sandbox.", clientEventId);
+  if (!bag.visitId) {
+    if (bag.status === "loaded_outbound") return note(state, user, `${bag.id} is already on the van.`, clientEventId);
+    if (!(bag.cargoType === "clean_set" && bag.status === "packed_clean" && bag.cargoSetId)) {
+      return deny(state, user, "STATE_CONFLICT", "This bag is not ready to load. Pack a set into it first.", clientEventId);
+    }
+    const set = state.sets.find((entry) => entry.id === bag.cargoSetId);
+    if (!set) return deny(state, user, "STATE_CONFLICT", "The packed set is missing.", clientEventId);
+    let next = updateBag(state, { ...bag, status: "loaded_outbound", version: bag.version + 1 });
+    next = updateSet(next, { ...set, status: "loaded", version: set.version + 1 });
+    next = withMembers(next, set.memberIds, (item) => ({ ...item, status: "in_transit_clean", custody: "vehicle" }));
+    return save(next, user, `${bag.id} is on the van with ${set.id}. It is not allocated to a customer yet.`, clientEventId);
+  }
   const visit = findVisit(state, bag.visitId);
   if (!visit) return deny(state, user, "WRONG_VISIT", "This bag is not on your route.", clientEventId);
   if (user.role === "driver" && user.teamId !== visit.teamId) {
@@ -850,8 +914,8 @@ export function sanitiseBag(state: SandboxState, user: StaffUser, raw: string, c
   return save(next, user, `${bag.id} is sanitised and can carry a clean set.`, clientEventId);
 }
 
-function enoughLoose(state: SandboxState): boolean {
-  const loose = state.items.filter((item) => item.status === "clean_available" && item.size === "king" && !item.setId);
+function enoughLoose(state: SandboxState, size: BedSize): boolean {
+  const loose = state.items.filter((item) => item.status === "clean_available" && item.size === size && !item.setId);
   return KING_LINES.every((line) => loose.filter((item) => item.category === line.category).length >= line.count);
 }
 

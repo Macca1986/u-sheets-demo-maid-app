@@ -13,6 +13,7 @@ import {
   finaliseSet,
   installSet,
   loadBag,
+  packReadySet,
   quarantineItem,
   receiveBag,
   receiveUninstalledSet,
@@ -28,6 +29,7 @@ import {
   departRoute,
 } from "./operations.ts";
 import { createSeed } from "./seed.ts";
+import type { BedSize } from "../domain/package.ts";
 import type { ActionResponse, QrKind, SandboxState, StaffUser } from "../domain/types.ts";
 
 const STORAGE_KEY = "uber-sheets-sandbox-v2";
@@ -88,7 +90,7 @@ export function activityFor(user: StaffUser) {
   return visibleAudit(state, user);
 }
 
-export const beginAssembly = () => act(startAssembly);
+export const beginAssembly = (size: BedSize = "king") => act((current, user) => startAssembly(current, user, size));
 export const scanPiece = (raw: string) => act((current, user) => addItemToDraft(current, user, raw, eventId()));
 export const undoPiece = (itemId: string) => act((current, user) => removeDraftItem(current, user, itemId));
 export const closeSet = () => act(finaliseSet);
@@ -97,6 +99,8 @@ export const reserve = (visitId: string, setId: string) => act((current, user) =
 export const releaseHold = (visitId: string) => act((current, user) => releaseReservation(current, user, visitId));
 export const packBag = (visitId: string, setQr: string, bagQr: string) =>
   act((current, user) => assignBag(current, user, visitId, setQr, bagQr, eventId()));
+export const packReady = (setQr: string, bagQr: string) =>
+  act((current, user) => packReadySet(current, user, setQr, bagQr, eventId()));
 export const packCollectionBag = (visitId: string, bagQr: string) =>
   act((current, user) => assignCollectionBag(current, user, visitId, bagQr));
 export const loadVehicle = (raw: string) => act((current, user) => loadBag(current, user, raw, eventId()));
@@ -148,10 +152,15 @@ function loadState(): SandboxState {
     if (!raw) return seed;
     const saved = JSON.parse(raw) as SandboxState;
     if (!Array.isArray(saved.visits) || !Array.isArray(saved.items) || !Array.isArray(saved.staff)) return seed;
-    return { ...seed, ...saved, staff: seed.staff };
+    return { ...seed, ...saved, staff: seed.staff, items: mergeById(seed.items, saved.items) };
   } catch {
     return seed;
   }
+}
+
+function mergeById<T extends { id: string }>(seedRows: T[], savedRows: T[]): T[] {
+  const seen = new Set(savedRows.map((row) => row.id));
+  return [...savedRows, ...seedRows.filter((row) => !seen.has(row.id))];
 }
 
 function persist(next: SandboxState) {

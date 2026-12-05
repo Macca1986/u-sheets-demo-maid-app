@@ -15,6 +15,7 @@ import {
   finaliseSet,
   installSet,
   loadBag,
+  packReadySet,
   receiveBag,
   releaseCleanItem,
   releaseReservation,
@@ -98,7 +99,7 @@ test("a king set closes ready, with no bag and no customer", () => {
 
 test("assembly rejects the wrong piece, a duplicate, a quarantined piece, and a short set", () => {
   let state = startAssembly(createSeed(), warehouse).state;
-  const queen = addItemToDraft(state, warehouse, "US1:ITEM:ITM-000250");
+  const queen = addItemToDraft(state, warehouse, "US1:ITEM:ITM-000260");
   assert.equal(queen.response.errorCode, "INVALID_PACKAGE_CONTENTS");
   assert.equal(queen.state.items, state.items);
   const quarantined = addItemToDraft(state, warehouse, "US1:ITEM:ITM-000251");
@@ -157,7 +158,7 @@ test("one ready set can be reserved once, and a bag cannot be packed before that
 
 test("the driver loads the right bag and cannot leave with an unpacked route", () => {
   const state = createSeed();
-  assert.equal(loadBag(state, driver, "US1:BAG:BAG-0004").response.errorCode, "WRONG_VISIT");
+  assert.equal(loadBag(state, driver, "US1:BAG:BAG-0004").response.errorCode, "STATE_CONFLICT");
   const packed = packSarah(state);
   assert.equal(setOf(packed, "SET-00287").status, "loaded");
   assert.equal(item(packed, "ITM-000101").status, "in_transit_clean");
@@ -296,6 +297,38 @@ test("no access does not install the fresh set", () => {
   const hidden = arrive(createSeed(), stranger, SARAH, "US1:BAG:BAG-0002");
   assert.equal(hidden.response.errorCode, "NOT_AUTHORISED");
   assert.equal(hidden.response.message.includes("Sarah"), false);
+});
+
+test("a queen briefcase takes seven queen pieces", () => {
+  let state = startAssembly(createSeed(), warehouse, "queen").state;
+  const kingPiece = addItemToDraft(state, warehouse, "US1:ITEM:ITM-000201");
+  assert.equal(kingPiece.response.errorCode, "INVALID_PACKAGE_CONTENTS");
+  for (const id of ["ITM-000260", "ITM-000261", "ITM-000262", "ITM-000263", "ITM-000264", "ITM-000265", "ITM-000266"]) {
+    const outcome = addItemToDraft(state, warehouse, `US1:ITEM:${id}`);
+    assert.equal(outcome.response.result, "applied", outcome.response.message);
+    state = outcome.state;
+  }
+  const closed = finaliseSet(state, warehouse);
+  const created = closed.state.sets.find((set) => set.packageLabel === "Queen");
+  assert.ok(created);
+  assert.equal(created.status, "ready_unallocated");
+  assert.equal(created.memberIds.length, 7);
+});
+
+test("a ready set packs into an empty bag and the driver can load it", () => {
+  const state = createSeed();
+  const dirty = packReadySet(state, warehouse, "US1:SET:SET-00287", "US1:BAG:BAG-0003");
+  assert.equal(dirty.response.errorCode, "BAG_NOT_SANITISED");
+  assert.equal(dirty.state.bags, state.bags);
+  const packed = packReadySet(state, warehouse, "US1:SET:SET-00287", "US1:BAG:BAG-0002");
+  assert.equal(packed.response.result, "applied");
+  assert.equal(setOf(packed.state, "SET-00287").status, "packed_in_bag");
+  assert.equal(bagOf(packed.state, "BAG-0002").cargoSetId, "SET-00287");
+  assert.equal(bagOf(packed.state, "BAG-0002").visitId, null);
+  const loaded = loadBag(packed.state, driver, "US1:BAG:BAG-0002");
+  assert.equal(loaded.response.result, "applied");
+  assert.equal(setOf(loaded.state, "SET-00287").status, "loaded");
+  assert.equal(item(loaded.state, "ITM-000101").custody, "vehicle");
 });
 
 test("warehouse allocates by customer, and the driver only loads bags", () => {

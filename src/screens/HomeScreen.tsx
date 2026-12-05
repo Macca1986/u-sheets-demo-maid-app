@@ -11,7 +11,11 @@ export function HomeScreen({ user, onOpen }: HomeScreenProps) {
   return (
     <div className="screen">
       <div className="pad stack">
-        <p className="lede">Next work for {user.name}. Sign out to change role. Stock stays until the sandbox is reset.</p>
+        <p className="lede">
+          {user.role === "warehouse"
+            ? "Choose a job. Sign out to change role. Stock stays until the sandbox is reset."
+            : `Next work for ${user.name}. Sign out to change role. Stock stays until the sandbox is reset.`}
+        </p>
         <ul className="choice-list">
           {queue.map((item) => (
             <li key={item.id}>

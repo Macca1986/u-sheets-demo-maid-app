@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { beginAssembly, closeSet, getState, scanPiece, undoPiece, voidReadySet } from "../api/client.ts";
-import { lineProgress, packageComplete } from "../domain/package.ts";
+import { labelSize, lineProgress, packageComplete, type BedSize } from "../domain/package.ts";
 import { ScanBox } from "../features/scan/ScanBox.tsx";
 import { SetQr } from "../features/scan/SetQr.tsx";
 import { Notice } from "./Notice.tsx";
@@ -18,7 +18,8 @@ export function AssembleScreen({ onBack }: { onBack: () => void }) {
       })
     : [];
   const progress = lineProgress(members.map((item) => item.category));
-  const loose = state.items.filter((item) => item.status === "clean_available" && item.size === "king" && !item.setId);
+  const size: BedSize = draft ? labelSize(draft.packageLabel) : "king";
+  const loose = state.items.filter((item) => item.status === "clean_available" && item.size === size && !item.setId);
   const nextLine = progress.find((line) => line.have < line.count);
   const example = nextLine ? loose.find((item) => item.category === nextLine.category) : undefined;
 
@@ -40,15 +41,20 @@ export function AssembleScreen({ onBack }: { onBack: () => void }) {
         )}
         {!draft && (
           <>
-            <p className="lede">Scan seven clean king pieces into a new set. It stays in storage with no bag and no customer.</p>
-            <button type="button" className="primary" onClick={() => report(beginAssembly())}>
-              Start a king set
+            <p className="lede">Choose the bed size. A briefcase is seven pieces: fitted sheet, flat sheet, duvet cover, and four pillowcases.</p>
+            <button type="button" className="primary" onClick={() => report(beginAssembly("king"))}>
+              King briefcase
+            </button>
+            <button type="button" className="secondary" onClick={() => report(beginAssembly("queen"))}>
+              Queen briefcase
             </button>
           </>
         )}
         {draft && (
           <>
-            <p className="eyebrow">{draft.id}</p>
+            <p className="eyebrow">
+              {draft.packageLabel} briefcase · {draft.id}
+            </p>
             <ul className="choice-list">
               {progress.map((line) => (
                 <li key={line.category} className="log-row">
@@ -92,7 +98,7 @@ export function AssembleScreen({ onBack }: { onBack: () => void }) {
                 if (result.result === "applied") setFinishedId(id);
               }}
             >
-              Complete set
+              Complete briefcase
             </button>
             <button type="button" className="secondary" onClick={() => report(voidReadySet(draft.id))}>
               Void this draft

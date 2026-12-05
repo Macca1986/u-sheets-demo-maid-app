@@ -16,12 +16,14 @@ function pieceRun(
   status: InventoryItem["status"],
   custody: InventoryItem["custody"],
   verification: InventoryItem["verification"],
+  size: "king" | "queen" = "king",
 ): InventoryItem[] {
+  const label = size === "king" ? "King" : "Queen";
   return KING_PIECES.map(([category, type], index) => ({
     id: `ITM-${String(start + index).padStart(6, "0")}`,
-    type,
+    type: category === "pillowcase" ? "Pillowcase" : `${label} ${type.split(" ").slice(1).join(" ")}`,
     category,
-    size: "king" as const,
+    size,
     status,
     setId,
     custody,
@@ -32,6 +34,7 @@ function pieceRun(
 const installed = pieceRun(1, "SET-00261", "with_customer_inferred", "with_customer", "inferred");
 const ready = pieceRun(101, "SET-00287", "packed_in_set", "warehouse_laundry_site", "verified");
 const loose = pieceRun(201, null, "clean_available", "warehouse_laundry_site", "verified");
+const looseQueen = pieceRun(260, null, "clean_available", "warehouse_laundry_site", "verified", "queen");
 const finalSet = pieceRun(301, "SET-00310", "with_customer_inferred", "with_customer", "inferred");
 
 const staff: StaffUser[] = [
@@ -105,22 +108,13 @@ export function createSeed(): SandboxState {
       ...installed,
       ...ready,
       ...loose,
+      ...looseQueen,
       ...finalSet,
       {
         id: "ITM-000208",
         type: "Pillowcase",
         category: "pillowcase",
         size: "king",
-        status: "clean_available",
-        setId: null,
-        custody: "warehouse_laundry_site",
-        verification: "verified",
-      },
-      {
-        id: "ITM-000250",
-        type: "Queen fitted sheet",
-        category: "fitted",
-        size: "queen",
         status: "clean_available",
         setId: null,
         custody: "warehouse_laundry_site",

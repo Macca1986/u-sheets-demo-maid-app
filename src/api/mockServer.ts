@@ -92,96 +92,71 @@ export function visibleAudit(state: SandboxState, user: StaffUser) {
 }
 
 function warehouseQueue(state: SandboxState): QueueItem[] {
-  const items: QueueItem[] = [];
   const draft = state.sets.find((set) => set.status === "assembling");
-  items.push({
-    id: "assemble",
-    title: draft ? `Continue ${draft.id}` : "Assemble a king set",
-    detail: draft ? `${draft.memberIds.length} of 7 pieces. No bag yet.` : "Scan loose clean pieces. A ready set does not need a bag.",
-    task: "assemble",
-  });
   const ready = state.sets.filter((set) => set.status === "ready_unallocated");
-  items.push({
-    id: "ready",
-    title: ready.length ? `${ready.length} ready set${ready.length === 1 ? "" : "s"}` : "Ready stock",
-    detail: "Print each set QR, then allocate it to a customer.",
-    task: "ready",
-  });
+  const king = ready.filter((set) => set.packageLabel === "King").length;
+  const queen = ready.filter((set) => set.packageLabel === "Queen").length;
   const waiting = state.visits.filter((visit) => visit.deliveryRequired && !visit.outboundSetId && visit.status === "assigned");
-  if (waiting.length === 0) {
-    items.push({
-      id: "reserve",
-      title: "No customer is waiting for a set",
-      detail: "Ready sets stay in storage with no bag.",
-      task: "reserve",
-    });
-  }
-  for (const visit of waiting) {
-    items.push({
-      id: `reserve-${visit.id}`,
-      title: `Allocate a set · ${visit.customerLabel}`,
-      detail: `${visit.windowLabel} · the bag is packed after this`,
-      task: "reserve",
-      visitId: visit.id,
-    });
-  }
-  for (const visit of state.visits) {
-    if (visit.deliveryRequired && visit.outboundSetId && !visit.bagId) {
-      items.push({
-        id: `pack-${visit.id}`,
-        title: `Add ${visit.outboundSetId} to a bag · ${visit.customerLabel}`,
-        detail: "Scan the set QR, then an empty sanitised bag.",
-        task: "pack",
-        visitId: visit.id,
-      });
-    }
-    if (!visit.deliveryRequired && visit.collectionRequired && !visit.bagId) {
-      items.push({
-        id: `collect-bag-${visit.id}`,
-        title: `Assign an empty collection bag · ${visit.customerLabel}`,
-        detail: "Final pickup. No fresh set goes in the bag.",
-        task: "pack",
-        visitId: visit.id,
-      });
-    }
-  }
-  items.push({
-    id: "receive",
-    title: "Receive a returned bag",
-    detail: "A bag scan does not count the pieces inside.",
-    task: "receive",
-  });
-  for (const intake of state.intakes.filter((entry) => entry.status === "open")) {
-    items.push({
-      id: intake.id,
-      title: `Reconcile ${intake.expectedSetId}`,
-      detail: `${intake.scannedItemIds.length} of ${intake.expectedItemIds.length} pieces scanned. Mark damage on a piece as you scan it.`,
-      task: "reconcile",
-      intakeId: intake.id,
-    });
-  }
-  if (state.sets.some((set) => set.status === "exception" && set.memberIds.some((id) => state.items.find((item) => item.id === id)?.status === "in_transit_clean"))) {
-    items.push({
-      id: "uninstalled",
-      title: "Restock an uninstalled set",
-      detail: "A failed delivery can come back as a ready set with no bag.",
-      task: "receive",
-    });
-  }
+  const finals = state.visits.filter((visit) => !visit.deliveryRequired && visit.collectionRequired && !visit.bagId);
+  const openIntakes = state.intakes.filter((intake) => intake.status === "open");
   const washing = state.items.filter((item) => item.status === "in_laundry").length;
-  const dirtyBags = state.bags.filter((bag) => bag.status === "sanitisation_required" || bag.status === "received_dirty" || bag.status === "received_empty").length;
-  items.push({
-    id: "laundry",
-    title: washing ? `${washing} pieces in laundry` : "No wash batch waiting",
-    detail: "Scan each piece clean, or mark it damaged.",
-    task: "laundry",
-  });
-  items.push({
-    id: "sanitise",
-    title: dirtyBags ? `${dirtyBags} bag${dirtyBags === 1 ? "" : "s"} to sanitise` : "No bag waiting for sanitation",
-    detail: "A dirty bag cannot carry clean linen until it is sanitised.",
-    task: "laundry",
-  });
+  const items: QueueItem[] = [
+    {
+      id: "assemble",
+      title: draft ? `Assemble a Briefcase · ${draft.id}` : "Assemble a Briefcase",
+      detail: draft
+        ? `${draft.packageLabel} · ${draft.memberIds.length} of 7 pieces`
+        : "King or queen. Seven pieces, then scan each one.",
+      task: "assemble",
+    },
+    {
+      id: "ready",
+      title: "Ready Sets",
+      detail: `King ${king} · Queen ${queen}`,
+      task: "ready",
+    },
+    {
+      id: "pack-set",
+      title: "Pack Set in Bag",
+      detail: "Scan a ready set, then an empty bag. The driver can load it.",
+      task: "pack",
+    },
+    {
+      id: "allocate",
+      title: "Allocate to a customer",
+      detail: waiting.length ? waiting.map((visit) => visit.customerLabel).join(" · ") : "No delivery is waiting for a set.",
+      task: "reserve",
+    },
+    {
+      id: "collection",
+      title: "Collection bag",
+      detail: finals.length ? finals.map((visit) => `${visit.customerLabel} · final pickup`).join(" · ") : "No final pickup is waiting.",
+      task: "collection",
+    },
+    {
+      id: "receive",
+      title: "Receive a returned bag",
+      detail: "Scan the bag. The pieces inside are not counted yet.",
+      task: "receive",
+    },
+    {
+      id: "count",
+      title: "Count returned pieces",
+      detail: openIntakes.length
+        ? `${openIntakes.length} return${openIntakes.length === 1 ? "" : "s"} open. Mark a piece damaged as you scan it.`
+        : "Receive a bag before counting the pieces.",
+      task: "reconcile",
+      intakeId: openIntakes.length === 1 ? openIntakes[0].id : undefined,
+    },
+    {
+      id: "laundry",
+      title: "Laundry",
+      detail: washing
+        ? `${washing} pieces in the wash. Scan each one clean, or mark it damaged.`
+        : "Scan a piece clean, mark it damaged, or sanitise a bag.",
+      task: "laundry",
+    },
+  ];
   if (state.exceptions.length > 0) {
     items.push({
       id: "exceptions",

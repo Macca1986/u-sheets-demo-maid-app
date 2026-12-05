@@ -209,6 +209,7 @@ export type StaffTask =
   | "receive"
   | "reconcile"
   | "laundry"
+  | "collection"
   | "exceptions";
 
 export type QueueItem = {

@@ -6,6 +6,30 @@ import { ScanBox } from "../features/scan/ScanBox.tsx";
 import { Notice } from "./Notice.tsx";
 import { useReport } from "./useReport.ts";
 
+export function CollectionScreen({ onBack }: { onBack: () => void }) {
+  const finals = getState().visits.filter((visit) => !visit.deliveryRequired && visit.collectionRequired && !visit.bagId);
+  const [visitId, setVisitId] = useState<string | null>(finals.length === 1 ? finals[0].id : null);
+  if (!visitId) {
+    return (
+      <div className="screen">
+        <div className="pad stack">
+          <button type="button" className="text-button" onClick={onBack}>
+            Back to today
+          </button>
+          <p className="lede">A final pickup gets an empty sanitised bag. No fresh set goes in it.</p>
+          {finals.length === 0 && <p className="quiet">No final pickup is waiting.</p>}
+          {finals.map((visit) => (
+            <button key={visit.id} type="button" className="primary" onClick={() => setVisitId(visit.id)}>
+              {visit.customerLabel}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return <DispatchScreen visitId={visitId} onBack={onBack} />;
+}
+
 export function DispatchScreen({ visitId, onBack }: { visitId: string; onBack: () => void }) {
   const visit = getState().visits.find((entry) => entry.id === visitId);
   const [response, report] = useReport();

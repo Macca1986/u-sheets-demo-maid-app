@@ -17,6 +17,17 @@ export function LoadScreen({ user, onBack }: { user: StaffUser; onBack: () => vo
         </button>
         <p className="lede">Scan each bag as it goes onto the van. The van stays here until every visit has a loaded bag.</p>
         <Notice response={response} />
+        {state.bags
+          .filter((bag) => bag.status === "packed_clean" && bag.cargoType === "clean_set" && !bag.visitId)
+          .map((bag) => (
+            <article key={bag.id} className="log-row">
+              <strong>Ready for the van</strong>
+              <span>
+                {bag.cargoSetId} · {bag.id}
+              </span>
+              <span className="quiet">Not allocated to a customer yet</span>
+            </article>
+          ))}
         <ul className="choice-list">
           {visits.map((visit) => {
             const bag = state.bags.find((entry) => entry.id === visit.bagId);
