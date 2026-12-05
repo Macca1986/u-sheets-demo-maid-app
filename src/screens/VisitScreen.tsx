@@ -34,7 +34,6 @@ export function VisitScreen({ user, visitId, onBack }: { user: StaffUser; visitI
 
   const visit = result.visit;
   const closed = visit.status === "completed" || visit.status === "partially_completed" || visit.status === "failed";
-  const field = user.role === "maid" || user.role === "driver";
   const maid = user.role === "maid";
   const deliveryOpen = visit.deliveryRequired && visit.deliveryStatus === "pending";
   const collectionOpen = visit.collectionRequired && visit.collectionStatus === "pending";
@@ -78,18 +77,23 @@ export function VisitScreen({ user, visitId, onBack }: { user: StaffUser; visitI
         <p className="quiet">Delivery and collection are saved separately. One does not complete the other.</p>
         {visit.accessNote && <p className="quiet">{visit.accessNote}</p>}
         <Notice response={response} />
-        {field && !closed && !visit.arrived && visit.bagId && (
-          <ScanBox prompt={`Scan arrival bag ${visit.bagId}.`} onCode={(raw) => report(markArrival(visit.id, raw))} />
+        {maid && !closed && !visit.arrived && visit.bagId && (
+          <ScanBox prompt={`Scan delivery bag ${visit.bagId}.`} onCode={(raw) => report(markArrival(visit.id, raw))} />
         )}
-        {field && !closed && !visit.bagId && <p className="banner">No bag is packed for this visit yet.</p>}
-        {maid && visit.arrived && deliveryOpen && (
-          <button type="button" className="primary" onClick={() => report(markInstalled(visit.id))}>
-            Fresh linen installed
-          </button>
+        {maid && !closed && !visit.bagId && <p className="banner">No bag is packed for this visit yet.</p>}
+        {maid && visit.arrived && deliveryOpen && visit.outboundSetId && (
+          <ScanBox
+            prompt={`Scan ${visit.outboundSetId} to mark the fresh set delivered.`}
+            onCode={(raw) => report(markInstalled(visit.id, raw))}
+          />
         )}
         {maid && visit.arrived && collectionOpen && !deliveryOpen && visit.bagId && (
           <ScanBox
-            prompt={`Scan ${visit.bagId} once the previous linen is in the bag.`}
+            prompt={
+              visit.deliveryRequired
+                ? `Put the old set into ${visit.bagId}. That is the bag that brought the clean linen. The whole previous set is allocated to it for return. Pieces are counted at the warehouse.`
+                : `Scan ${visit.bagId}. The previous set goes into this collection bag for return. Pieces are counted at the warehouse.`
+            }
             onCode={(raw) => report(markCollected(visit.id, raw))}
           />
         )}
@@ -127,12 +131,12 @@ export function VisitScreen({ user, visitId, onBack }: { user: StaffUser; visitI
             Confirm collection failed. The old linen stays put.
           </button>
         )}
-        {field && !closed && noSuccess && (deliveryOpen || collectionOpen) && confirm !== "access" && (
+        {maid && !closed && noSuccess && (deliveryOpen || collectionOpen) && confirm !== "access" && (
           <button type="button" className="secondary" onClick={() => setConfirm("access")}>
             No access
           </button>
         )}
-        {field && confirm === "access" && (
+        {maid && confirm === "access" && (
           <button
             type="button"
             className="secondary"
@@ -144,12 +148,12 @@ export function VisitScreen({ user, visitId, onBack }: { user: StaffUser; visitI
             Confirm no access. Nothing is installed or collected.
           </button>
         )}
-        {field && !closed && !deliveryOpen && !collectionOpen && (
+        {maid && !closed && !deliveryOpen && !collectionOpen && (
           <button type="button" className="primary" onClick={() => report(closeVisit(visit.id))}>
             Complete visit
           </button>
         )}
-        {user.role === "driver" && <p className="quiet">The maid records install and collection.</p>}
+        {user.role === "driver" && <p className="quiet">The maid scans the bag and the fresh set, then puts the old set back in that bag.</p>}
       </div>
     </div>
   );

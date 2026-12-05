@@ -26,31 +26,30 @@ test("resolving a set does not change stock", () => {
 
 test("a bag expectation rejects an item without moving it", () => {
   const state = createSeed();
-  const outcome = resolveQr(state, user("staff-packer"), "US1:ITEM:ITM-000101", "BAG");
+  const outcome = resolveQr(state, user("staff-warehouse"), "US1:ITEM:ITM-000101", "BAG");
   assert.equal(outcome.response.result, "rejected");
   assert.equal(outcome.response.errorCode, "WRONG_QR_TYPE");
   assert.equal(outcome.state.items, state.items);
   assert.equal(outcome.state.items.find((item) => item.id === "ITM-000101")?.status, "packed_in_set");
 });
 
-test("laundry staff do not see the customer name", () => {
+test("warehouse sees the customer on linen it handles", () => {
   const state = createSeed();
-  const outcome = resolveQr(state, user("staff-laundry"), "US1:ITEM:ITM-000001");
+  const outcome = resolveQr(state, user("staff-warehouse"), "US1:ITEM:ITM-000001");
   assert.equal(outcome.response.result, "resolved");
-  assert.match(outcome.response.entity?.detail ?? "", /hidden/i);
-  assert.equal(JSON.stringify(outcome.response).includes("Sarah"), false);
-  const queue = workQueue(state, user("staff-laundry"));
-  assert.equal(JSON.stringify(queue).includes("Sarah"), false);
+  assert.match(outcome.response.entity?.detail ?? "", /Sarah/);
+  const queue = workQueue(state, user("staff-warehouse"));
+  assert.equal(JSON.stringify(queue).includes("Sarah"), true);
 });
 
-test("the maid can open the visit and the laundry role cannot", () => {
+test("the maid and warehouse can open the visit", () => {
   const state = createSeed();
   const maid = presentVisit(state, user("staff-maid"));
   assert.equal(maid.ok, true);
   if (maid.ok) assert.equal(maid.visit.customerLabel, "Sarah");
-  const laundry = presentVisit(state, user("staff-laundry"));
-  assert.equal(laundry.ok, false);
-  if (!laundry.ok) assert.equal(laundry.errorCode, "NOT_AUTHORISED");
+  const floor = presentVisit(state, user("staff-warehouse"));
+  assert.equal(floor.ok, true);
+  if (floor.ok) assert.equal(floor.visit.customerLabel, "Sarah");
 });
 
 test("an old demo code is rejected and is not stored raw", () => {
@@ -61,10 +60,10 @@ test("an old demo code is rejected and is not stored raw", () => {
   assert.equal(outcome.state.items, state.items);
 });
 
-test("a dispatcher sees every scan and a maid sees only her own", () => {
+test("warehouse sees every scan and a maid sees only her own", () => {
   let state = createSeed();
   state = resolveQr(state, user("staff-maid"), "US1:BAG:BAG-0002").state;
   state = resolveQr(state, user("staff-driver"), "US1:SET:SET-00287").state;
-  assert.equal(visibleAudit(state, user("staff-dispatcher")).length, 2);
+  assert.equal(visibleAudit(state, user("staff-warehouse")).length, 2);
   assert.equal(visibleAudit(state, user("staff-maid")).length, 1);
 });

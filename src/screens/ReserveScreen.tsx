@@ -15,7 +15,7 @@ export function ReserveScreen({ onBack }: { onBack: () => void }) {
         <button type="button" className="text-button" onClick={onBack}>
           Back to today
         </button>
-        <p className="lede">Allocate a ready set to a customer. The packer puts it in a bag after that.</p>
+        <p className="lede">Allocate a ready set to a customer. You pack it into a bag after that.</p>
         <Notice response={response} />
         {ready.length === 0 && <p className="quiet">No ready set is free to allocate.</p>}
         {ready.map((set) => {

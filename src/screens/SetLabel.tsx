@@ -1,6 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { currentUser, getState, reserve, subscribe } from "../api/client.ts";
-import { canSeeCustomer } from "../domain/access.ts";
 import { SetQr } from "../features/scan/SetQr.tsx";
 import { Notice } from "./Notice.tsx";
 import { useReport } from "./useReport.ts";
@@ -10,7 +9,6 @@ export function SetLabel({ setId }: { setId: string }) {
   const user = currentUser();
   const set = state.sets.find((entry) => entry.id === setId);
   const [response, report] = useReport();
-  const seeCustomer = user ? canSeeCustomer(user) : false;
   const waiting = state.visits.filter(
     (visit) =>
       visit.deliveryRequired &&
@@ -53,7 +51,7 @@ export function SetLabel({ setId }: { setId: string }) {
             This browser’s sandbox does not list {setId}. The code is still the one to print. Allocate the set on the phone that assembled it.
           </p>
         )}
-        {user?.role === "dispatcher" && set?.status === "ready_unallocated" && (
+        {user?.role === "warehouse" && set?.status === "ready_unallocated" && (
           <>
             <p className="lede">Allocate this set to a customer. It still has no bag.</p>
             {waiting.length === 0 && <p className="quiet">No visit is waiting for a fresh set.</p>}
@@ -64,27 +62,17 @@ export function SetLabel({ setId }: { setId: string }) {
             ))}
           </>
         )}
-        {user?.role === "dispatcher" && set?.status === "reserved_for_visit" && held && (
+        {user?.role === "warehouse" && set?.status === "reserved_for_visit" && held && (
           <p className="lede">
-            {setId} is allocated to {held.customerLabel} · {held.id}. A packer scans this code, then a clean bag.
-          </p>
-        )}
-        {user?.role === "packer" && set?.status === "ready_unallocated" && (
-          <p className="lede">
-            Sign in as Dispatcher to allocate {setId} to a customer. Then come back as Packer and choose Add {setId} to a bag.
-          </p>
-        )}
-        {user?.role === "packer" && set?.status === "reserved_for_visit" && held && (
-          <p className="lede">
-            {setId} is reserved for {held.id}. Go back and choose Add {setId} to a bag. Scan this code, then an empty sanitised bag.
+            {setId} is allocated to {held.customerLabel}. Go back and add it to a bag. Scan this code, then an empty sanitised bag.
           </p>
         )}
         {!user && set?.status === "ready_unallocated" && (
-          <p className="lede">Sign in as Dispatcher to allocate this set, then as Packer to put it in a bag.</p>
+          <p className="lede">Sign in as Warehouse to allocate this set, then add it to a bag.</p>
         )}
-        {user && seeCustomer && set?.status === "reserved_for_visit" && user.role !== "dispatcher" && user.role !== "packer" && held && (
+        {user && user.role !== "warehouse" && set?.status === "reserved_for_visit" && held && (
           <p className="lede">
-            {setId} is allocated to {held.customerLabel}. It is not installed until the visit.
+            {setId} is allocated to {held.customerLabel}. It is delivered when the maid scans it.
           </p>
         )}
       </div>

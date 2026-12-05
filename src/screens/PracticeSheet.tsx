@@ -36,7 +36,7 @@ export function PracticeSheet() {
       </header>
       <h1>Practice set</h1>
       <p className="lede practice-lede">
-        Seven loose king pieces, one complete set. On the phone, sign in as Packer 1, start a king set, and scan each code. Any order works. If a piece is already in a set, reset the sandbox from the sign-in screen.
+        Seven loose king pieces, one complete set. On the phone, sign in as Warehouse, start a king set, and scan each code. Any order works. If a piece is already in a set, reset the sandbox from the sign-in screen.
       </p>
       <ol className="practice-grid">
         {PRACTICE_ITEMS.map((item, index) => (

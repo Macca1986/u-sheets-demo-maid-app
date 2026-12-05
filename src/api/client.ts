@@ -102,7 +102,8 @@ export const packCollectionBag = (visitId: string, bagQr: string) =>
 export const loadVehicle = (raw: string) => act((current, user) => loadBag(current, user, raw, eventId()));
 export const leaveDepot = () => act(departRoute);
 export const markArrival = (visitId: string, raw: string) => act((current, user) => arrive(current, user, visitId, raw, eventId()));
-export const markInstalled = (visitId: string) => act((current, user) => installSet(current, user, visitId));
+export const markInstalled = (visitId: string, raw: string) =>
+  act((current, user) => installSet(current, user, visitId, raw, eventId()));
 export const markCollected = (visitId: string, raw: string) =>
   act((current, user) => collectSet(current, user, visitId, raw, eventId()));
 export const markNoAccess = (visitId: string) => act((current, user) => failAccess(current, user, visitId));

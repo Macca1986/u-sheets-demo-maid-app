@@ -7,7 +7,7 @@ export function ActivityScreen({ user }: { user: StaffUser }) {
     <div className="screen">
       <div className="pad stack">
         <p className="lede">
-          {user.role === "dispatcher"
+          {user.role === "warehouse"
             ? "Every sandbox action on this phone. Saved lines changed stock here only."
             : "Your actions on this phone. Saved lines changed stock here only."}
         </p>

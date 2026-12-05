@@ -39,11 +39,9 @@ export function resolveQr(
 }
 
 export function workQueue(state: SandboxState, user: StaffUser): QueueItem[] {
-  if (user.role === "packer") return packerQueue(state);
-  if (user.role === "receiver") return receiverQueue(state);
-  if (user.role === "laundry") return laundryQueue(state);
-  if (user.role === "dispatcher") return dispatcherQueue(state);
-  return fieldQueue(state, user);
+  if (user.role === "warehouse") return warehouseQueue(state);
+  if (user.role === "driver") return driverQueue(state, user);
+  return maidQueue(state, user);
 }
 
 export function presentVisit(
@@ -68,7 +66,7 @@ export function presentVisit(
       windowLabel: visit.windowLabel,
       packageLabel: visit.packageLabel,
       customerLabel: seeCustomer ? visit.customerLabel : null,
-      accessNote: user.role === "maid" || user.role === "driver" ? "Entry instructions stay off this phone." : null,
+      accessNote: user.role === "maid" ? "Entry instructions stay off this phone." : null,
       outboundSetId: visit.outboundSetId,
       expectedReturnSetId: visit.expectedReturnSetId,
       bagId: visit.bagId,
@@ -89,11 +87,11 @@ export function presentVisit(
 }
 
 export function visibleAudit(state: SandboxState, user: StaffUser) {
-  if (user.role === "dispatcher") return state.audit;
+  if (user.role === "warehouse") return state.audit;
   return state.audit.filter((event) => event.actorId === user.id);
 }
 
-function packerQueue(state: SandboxState): QueueItem[] {
+function warehouseQueue(state: SandboxState): QueueItem[] {
   const items: QueueItem[] = [];
   const draft = state.sets.find((set) => set.status === "assembling");
   items.push({
@@ -106,15 +104,33 @@ function packerQueue(state: SandboxState): QueueItem[] {
   items.push({
     id: "ready",
     title: ready.length ? `${ready.length} ready set${ready.length === 1 ? "" : "s"}` : "Ready stock",
-    detail: "Print each set QR. A dispatcher allocates it to a customer before it goes in a bag.",
+    detail: "Print each set QR, then allocate it to a customer.",
     task: "ready",
   });
+  const waiting = state.visits.filter((visit) => visit.deliveryRequired && !visit.outboundSetId && visit.status === "assigned");
+  if (waiting.length === 0) {
+    items.push({
+      id: "reserve",
+      title: "No customer is waiting for a set",
+      detail: "Ready sets stay in storage with no bag.",
+      task: "reserve",
+    });
+  }
+  for (const visit of waiting) {
+    items.push({
+      id: `reserve-${visit.id}`,
+      title: `Allocate a set · ${visit.customerLabel}`,
+      detail: `${visit.windowLabel} · the bag is packed after this`,
+      task: "reserve",
+      visitId: visit.id,
+    });
+  }
   for (const visit of state.visits) {
     if (visit.deliveryRequired && visit.outboundSetId && !visit.bagId) {
       items.push({
         id: `pack-${visit.id}`,
-        title: `Add ${visit.outboundSetId} to a bag`,
-        detail: `${visit.id} · scan the set QR, then an empty sanitised bag`,
+        title: `Add ${visit.outboundSetId} to a bag · ${visit.customerLabel}`,
+        detail: "Scan the set QR, then an empty sanitised bag.",
         task: "pack",
         visitId: visit.id,
       });
@@ -122,30 +138,24 @@ function packerQueue(state: SandboxState): QueueItem[] {
     if (!visit.deliveryRequired && visit.collectionRequired && !visit.bagId) {
       items.push({
         id: `collect-bag-${visit.id}`,
-        title: "Assign an empty collection bag",
-        detail: `${visit.id} · final pickup, no fresh set`,
+        title: `Assign an empty collection bag · ${visit.customerLabel}`,
+        detail: "Final pickup. No fresh set goes in the bag.",
         task: "pack",
         visitId: visit.id,
       });
     }
   }
-  return items;
-}
-
-function receiverQueue(state: SandboxState): QueueItem[] {
-  const items: QueueItem[] = [
-    {
-      id: "receive",
-      title: "Receive a returned bag",
-      detail: "A bag scan does not count the pieces inside.",
-      task: "receive",
-    },
-  ];
+  items.push({
+    id: "receive",
+    title: "Receive a returned bag",
+    detail: "A bag scan does not count the pieces inside.",
+    task: "receive",
+  });
   for (const intake of state.intakes.filter((entry) => entry.status === "open")) {
     items.push({
       id: intake.id,
       title: `Reconcile ${intake.expectedSetId}`,
-      detail: `${intake.scannedItemIds.length} of ${intake.expectedItemIds.length} pieces scanned`,
+      detail: `${intake.scannedItemIds.length} of ${intake.expectedItemIds.length} pieces scanned. Mark damage on a piece as you scan it.`,
       task: "reconcile",
       intakeId: intake.id,
     });
@@ -158,97 +168,52 @@ function receiverQueue(state: SandboxState): QueueItem[] {
       task: "receive",
     });
   }
+  const washing = state.items.filter((item) => item.status === "in_laundry").length;
+  const dirtyBags = state.bags.filter((bag) => bag.status === "sanitisation_required" || bag.status === "received_dirty" || bag.status === "received_empty").length;
+  items.push({
+    id: "laundry",
+    title: washing ? `${washing} pieces in laundry` : "No wash batch waiting",
+    detail: "Scan each piece clean, or mark it damaged.",
+    task: "laundry",
+  });
+  items.push({
+    id: "sanitise",
+    title: dirtyBags ? `${dirtyBags} bag${dirtyBags === 1 ? "" : "s"} to sanitise` : "No bag waiting for sanitation",
+    detail: "A dirty bag cannot carry clean linen until it is sanitised.",
+    task: "laundry",
+  });
   if (state.exceptions.length > 0) {
     items.push({
       id: "exceptions",
       title: `${state.exceptions.length} exception${state.exceptions.length === 1 ? "" : "s"}`,
-      detail: "Missing and unexpected pieces stay listed.",
+      detail: "Missing, extra, and damaged pieces stay listed.",
       task: "exceptions",
     });
   }
   return items;
 }
 
-function laundryQueue(state: SandboxState): QueueItem[] {
-  const washing = state.items.filter((item) => item.status === "in_laundry").length;
-  const dirtyBags = state.bags.filter((bag) => bag.status === "sanitisation_required" || bag.status === "received_dirty" || bag.status === "received_empty").length;
+function driverQueue(state: SandboxState, user: StaffUser): QueueItem[] {
   return [
     {
-      id: "laundry",
-      title: washing ? `${washing} pieces in laundry` : "No wash batch waiting",
-      detail: "Each clean release is its own scan. Customer names stay hidden.",
-      task: "laundry",
-    },
-    {
-      id: "sanitise",
-      title: dirtyBags ? `${dirtyBags} bag${dirtyBags === 1 ? "" : "s"} to sanitise` : "No bag waiting for sanitation",
-      detail: "A dirty bag cannot carry clean linen until it is sanitised.",
-      task: "laundry",
+      id: "load",
+      title: "Load bags onto the van",
+      detail: loadDetail(state, user.teamId),
+      task: "load",
     },
   ];
 }
 
-function dispatcherQueue(state: SandboxState): QueueItem[] {
-  const items: QueueItem[] = [];
-  for (const visit of state.visits) {
-    if (visit.deliveryRequired && !visit.outboundSetId && visit.status === "assigned") {
-      items.push({
-        id: `reserve-${visit.id}`,
-        title: `Allocate a set · ${visit.customerLabel}`,
-        detail: `${visit.id} · ${visit.windowLabel} · the bag is packed after this`,
-        task: "reserve",
-        visitId: visit.id,
-      });
-    }
-  }
-  if (!items.length) {
-    items.push({
-      id: "reserve",
-      title: "No set is waiting to be reserved",
-      detail: "Ready sets stay in storage with no bag.",
-      task: "reserve",
-    });
-  }
-  for (const visit of state.visits) {
-    items.push({
-      id: visit.id,
-      title: `${visit.customerLabel} · ${visit.packageLabel}`,
-      detail: `${visit.windowLabel} · ${visit.id}`,
-      task: "visit",
-      visitId: visit.id,
-    });
-  }
-  if (state.exceptions.length) {
-    items.push({
-      id: "exceptions",
-      title: `${state.exceptions.length} exception${state.exceptions.length === 1 ? "" : "s"}`,
-      detail: "Review missing, extra, and damaged pieces.",
-      task: "exceptions",
-    });
-  }
-  return items;
-}
-
-function fieldQueue(state: SandboxState, user: StaffUser): QueueItem[] {
-  const items: QueueItem[] = [];
-  if (user.role === "driver") {
-    items.push({
-      id: "load",
-      title: "Load the vehicle",
-      detail: loadDetail(state, user.teamId),
-      task: "load",
-    });
-  }
-  for (const visit of state.visits.filter((entry) => entry.teamId === user.teamId)) {
-    items.push({
+function maidQueue(state: SandboxState, user: StaffUser): QueueItem[] {
+  return state.visits
+    .filter((entry) => entry.teamId === user.teamId)
+    .map((visit) => ({
       id: visit.id,
       title: `${visit.customerLabel} · ${visit.packageLabel}`,
       detail: `${visit.windowLabel} · ${visit.id} · ${visitProgress(visit)}`,
-      task: "visit",
+      task: "visit" as const,
       visitId: visit.id,
-    });
-  }
-  return items;
+    }));
 }
 
 function loadDetail(state: SandboxState, teamId: string | null): string {

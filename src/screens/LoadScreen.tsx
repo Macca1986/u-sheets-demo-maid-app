@@ -15,7 +15,7 @@ export function LoadScreen({ user, onBack }: { user: StaffUser; onBack: () => vo
         <button type="button" className="text-button" onClick={onBack}>
           Back to today
         </button>
-        <p className="lede">Scan each bag as it goes into the van. The route stays here until every visit has a loaded bag.</p>
+        <p className="lede">Scan each bag as it goes onto the van. The van stays here until every visit has a loaded bag.</p>
         <Notice response={response} />
         <ul className="choice-list">
           {visits.map((visit) => {
@@ -29,7 +29,7 @@ export function LoadScreen({ user, onBack }: { user: StaffUser; onBack: () => vo
             );
           })}
         </ul>
-        <ScanBox prompt="Scan a bag that is packed for this route." onCode={(raw) => report(loadVehicle(raw))} />
+        <ScanBox prompt="Scan a bag to load it onto the van." onCode={(raw) => report(loadVehicle(raw))} />
         <button type="button" className="secondary" onClick={() => report(leaveDepot())}>
           Mark the van as left
         </button>

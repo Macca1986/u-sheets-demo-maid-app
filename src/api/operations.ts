@@ -29,7 +29,7 @@ const ACTIVE_SET = new Set([
 ]);
 
 export function startAssembly(state: SandboxState, user: StaffUser): Outcome {
-  if (user.role !== "packer") return deny(state, user, "NOT_AUTHORISED", "Only a packer assembles a set.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff assemble a set.");
   const open = state.sets.find((set) => set.status === "assembling");
   if (open) return note(state, user, `${open.id} is already open. Keep scanning pieces into it.`);
   if (!enoughLoose(state)) {
@@ -58,7 +58,7 @@ export function startAssembly(state: SandboxState, user: StaffUser): Outcome {
 export function addItemToDraft(state: SandboxState, user: StaffUser, raw: string, clientEventId?: string): Outcome {
   const replayed = replay(state, clientEventId);
   if (replayed) return replayed;
-  if (user.role !== "packer") return deny(state, user, "NOT_AUTHORISED", "Only a packer adds pieces to a set.", clientEventId);
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff add pieces to a set.", clientEventId);
   const draft = state.sets.find((set) => set.status === "assembling");
   if (!draft) return deny(state, user, "STATE_CONFLICT", "Start a set before scanning pieces.", clientEventId);
   const parsed = parseQr(raw);
@@ -103,7 +103,7 @@ export function addItemToDraft(state: SandboxState, user: StaffUser, raw: string
 }
 
 export function removeDraftItem(state: SandboxState, user: StaffUser, itemId: string): Outcome {
-  if (user.role !== "packer") return deny(state, user, "NOT_AUTHORISED", "Only a packer can take a piece back out.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff can take a piece back out.");
   const draft = state.sets.find((set) => set.status === "assembling");
   if (!draft || !draft.memberIds.includes(itemId)) {
     return deny(state, user, "STATE_CONFLICT", "That piece is not in an open set.");
@@ -123,7 +123,7 @@ export function removeDraftItem(state: SandboxState, user: StaffUser, itemId: st
 }
 
 export function finaliseSet(state: SandboxState, user: StaffUser): Outcome {
-  if (user.role !== "packer") return deny(state, user, "NOT_AUTHORISED", "Only a packer closes a set.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff close a set.");
   const draft = state.sets.find((set) => set.status === "assembling");
   if (!draft) return deny(state, user, "STATE_CONFLICT", "There is no open set to close.");
   const categories = categoriesOf(state, draft.memberIds);
@@ -145,7 +145,7 @@ export function finaliseSet(state: SandboxState, user: StaffUser): Outcome {
 }
 
 export function voidSet(state: SandboxState, user: StaffUser, setId: string): Outcome {
-  if (user.role !== "packer") return deny(state, user, "NOT_AUTHORISED", "Only a packer can void a set.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff can void a set.");
   const set = state.sets.find((entry) => entry.id === setId);
   if (!set || (set.status !== "assembling" && set.status !== "ready_unallocated")) {
     return deny(state, user, "STATE_CONFLICT", "Only a set that is still unpackaged can be voided.");
@@ -170,7 +170,7 @@ export function reserveSet(
   setId: string,
   expectedSetVersion?: number,
 ): Outcome {
-  if (user.role !== "dispatcher") return deny(state, user, "NOT_AUTHORISED", "Only a dispatcher reserves a set.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff allocate a set.");
   const visit = findVisit(state, visitId);
   const set = state.sets.find((entry) => entry.id === setId);
   if (!visit || !set) return deny(state, user, "UNKNOWN_QR", "That visit or set is not in the sandbox.");
@@ -193,7 +193,7 @@ export function reserveSet(
 }
 
 export function releaseReservation(state: SandboxState, user: StaffUser, visitId: string): Outcome {
-  if (user.role !== "dispatcher") return deny(state, user, "NOT_AUTHORISED", "Only a dispatcher releases a reservation.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff release an allocation.");
   const visit = findVisit(state, visitId);
   if (!visit?.outboundSetId) return deny(state, user, "STATE_CONFLICT", "This visit has no reserved set.");
   if (visit.bagId) return deny(state, user, "STATE_CONFLICT", "This set is already in a bag.");
@@ -219,7 +219,7 @@ export function assignBag(
 ): Outcome {
   const replayed = replay(state, clientEventId);
   if (replayed) return replayed;
-  if (user.role !== "packer") return deny(state, user, "NOT_AUTHORISED", "Only a packer packs a bag.", clientEventId);
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff pack a bag.", clientEventId);
   const visit = findVisit(state, visitId);
   if (!visit) return deny(state, user, "WRONG_VISIT", "That visit is not in the sandbox.", clientEventId);
   const setParsed = parseQr(setRaw);
@@ -256,8 +256,8 @@ export function assignBag(
 }
 
 export function assignCollectionBag(state: SandboxState, user: StaffUser, visitId: string, bagRaw: string): Outcome {
-  if (user.role !== "packer" && user.role !== "dispatcher") {
-    return deny(state, user, "NOT_AUTHORISED", "Only dispatch or the packer assigns a collection bag.");
+  if (user.role !== "warehouse") {
+    return deny(state, user, "NOT_AUTHORISED", "Warehouse staff assign a collection bag.");
   }
   const visit = findVisit(state, visitId);
   if (!visit) return deny(state, user, "WRONG_VISIT", "That visit is not in the sandbox.");
@@ -287,8 +287,8 @@ export function assignCollectionBag(state: SandboxState, user: StaffUser, visitI
 export function loadBag(state: SandboxState, user: StaffUser, raw: string, clientEventId?: string): Outcome {
   const replayed = replay(state, clientEventId);
   if (replayed) return replayed;
-  if (user.role !== "driver" && user.role !== "packer") {
-    return deny(state, user, "NOT_AUTHORISED", "The driver loads the vehicle.", clientEventId);
+  if (user.role !== "driver") {
+    return deny(state, user, "NOT_AUTHORISED", "The driver scans bags onto the van.", clientEventId);
   }
   const parsed = parseQr(raw);
   if (!parsed.ok || parsed.kind !== "BAG") return deny(state, user, "WRONG_QR_TYPE", "Scan a BAG tag to load it.", clientEventId);
@@ -318,7 +318,7 @@ export function loadBag(state: SandboxState, user: StaffUser, raw: string, clien
 }
 
 export function departRoute(state: SandboxState, user: StaffUser): Outcome {
-  if (user.role !== "driver") return deny(state, user, "NOT_AUTHORISED", "The driver marks the route as left.");
+  if (user.role !== "driver") return deny(state, user, "NOT_AUTHORISED", "The driver marks the van as left.");
   const mine = state.visits.filter((visit) => visit.teamId === user.teamId && visit.status === "assigned");
   const waiting = mine.filter((visit) => {
     if (!visit.bagId) return true;
@@ -336,7 +336,7 @@ export function arrive(state: SandboxState, user: StaffUser, visitId: string, ra
   if (replayed) return replayed;
   const visit = findVisit(state, visitId);
   if (!visit) return deny(state, user, "WRONG_VISIT", "That visit is not in the sandbox.", clientEventId);
-  const roleBlock = teamRole(user, visit, ["maid", "driver"]);
+  const roleBlock = teamRole(user, visit, ["maid"]);
   if (roleBlock) return deny(state, user, "NOT_AUTHORISED", roleBlock, clientEventId);
   if (visit.status === "completed" || visit.status === "failed" || visit.status === "partially_completed") {
     return deny(state, user, "VISIT_ALREADY_COMPLETED", "This visit is already closed.", clientEventId);
@@ -361,18 +361,27 @@ export function arrive(state: SandboxState, user: StaffUser, visitId: string, ra
     const set = next.sets.find((entry) => entry.id === bag.cargoSetId);
     if (set && set.status === "loaded") next = updateSet(next, { ...set, status: "at_visit", version: set.version + 1 });
   }
-  return save(next, user, `Arrived for ${visit.id} with ${bag.id}. Nothing is installed or collected yet.`, clientEventId);
+  return save(next, user, `Arrived for ${visit.id} with ${bag.id}. The fresh set is not delivered yet.`, clientEventId);
 }
 
-export function installSet(state: SandboxState, user: StaffUser, visitId: string): Outcome {
+export function installSet(state: SandboxState, user: StaffUser, visitId: string, raw: string, clientEventId?: string): Outcome {
+  const replayed = replay(state, clientEventId);
+  if (replayed) return replayed;
   const visit = findVisit(state, visitId);
-  if (!visit) return deny(state, user, "WRONG_VISIT", "That visit is not in the sandbox.");
+  if (!visit) return deny(state, user, "WRONG_VISIT", "That visit is not in the sandbox.", clientEventId);
   const roleBlock = teamRole(user, visit, ["maid"]);
-  if (roleBlock) return deny(state, user, "NOT_AUTHORISED", roleBlock);
-  if (!visit.deliveryRequired) return deny(state, user, "STATE_CONFLICT", "This visit has no fresh set to install.");
-  if (visit.deliveryStatus === "success") return note(state, user, "Fresh linen is already marked installed. Collection is unchanged.");
-  if (visit.deliveryStatus === "failed") return deny(state, user, "STATE_CONFLICT", "Delivery was already recorded as failed.");
-  if (!visit.arrived) return deny(state, user, "STATE_CONFLICT", "Scan the arrival bag before installing.");
+  if (roleBlock) return deny(state, user, "NOT_AUTHORISED", roleBlock, clientEventId);
+  if (!visit.deliveryRequired) return deny(state, user, "STATE_CONFLICT", "This visit has no fresh set to deliver.", clientEventId);
+  if (visit.deliveryStatus === "success") return note(state, user, "The fresh set is already delivered. Collection is unchanged.", clientEventId);
+  if (visit.deliveryStatus === "failed") return deny(state, user, "STATE_CONFLICT", "Delivery was already recorded as failed.", clientEventId);
+  if (!visit.arrived) return deny(state, user, "STATE_CONFLICT", "Scan the delivery bag before marking the set delivered.", clientEventId);
+  const parsed = parseQr(raw);
+  if (!parsed.ok || parsed.kind !== "SET") {
+    return deny(state, user, "WRONG_QR_TYPE", "Scan the fresh SET to mark it delivered.", clientEventId);
+  }
+  if (parsed.id !== visit.outboundSetId) {
+    return deny(state, user, "WRONG_VISIT", `Scan ${visit.outboundSetId}.`, clientEventId);
+  }
   const set = state.sets.find((entry) => entry.id === visit.outboundSetId);
   const bag = state.bags.find((entry) => entry.id === visit.bagId);
   if (!set || !bag || bag.cargoSetId !== set.id || set.status !== "at_visit") {
@@ -395,8 +404,10 @@ export function installSet(state: SandboxState, user: StaffUser, visitId: string
     : { ...bag, status: "returning_empty" as const, cargoSetId: null, cargoType: "none" as const, version: bag.version + 1 };
   next = updateBag(next, emptyBag);
   next = updateVisit(next, { ...visit, deliveryStatus: "success", status: "in_progress" });
-  const tail = visit.collectionRequired ? " Collection is still pending." : " There is no dirty set to collect.";
-  return save(next, user, `${set.id} is installed. The bag is empty.${tail}`);
+  const tail = visit.collectionRequired
+    ? ` Put the old set into ${bag.id}. Pieces are counted at the warehouse.`
+    : " There is no old set to collect.";
+  return save(next, user, `${set.id} is delivered. The bag is empty.${tail}`, clientEventId);
 }
 
 export function collectSet(state: SandboxState, user: StaffUser, visitId: string, raw: string, clientEventId?: string): Outcome {
@@ -447,11 +458,11 @@ export function collectSet(state: SandboxState, user: StaffUser, visitId: string
     version: bag.version + 1,
   });
   next = updateVisit(next, { ...visit, collectionStatus: "success", status: "in_progress" });
-  const freshNote = visit.outboundSetId ? ` ${visit.outboundSetId} stays installed.` : "";
+  const freshNote = visit.outboundSetId ? ` ${visit.outboundSetId} stays delivered.` : "";
   return save(
     next,
     user,
-    `${previous.id} is an expected dirty return in ${bag.id}. Its pieces are not counted yet.${freshNote}`,
+    `${previous.id} is in ${bag.id} for return to the warehouse. Its pieces are not counted yet.${freshNote}`,
     clientEventId,
   );
 }
@@ -459,7 +470,7 @@ export function collectSet(state: SandboxState, user: StaffUser, visitId: string
 export function failAccess(state: SandboxState, user: StaffUser, visitId: string): Outcome {
   const visit = findVisit(state, visitId);
   if (!visit) return deny(state, user, "WRONG_VISIT", "That visit is not in the sandbox.");
-  const roleBlock = teamRole(user, visit, ["maid", "driver"]);
+  const roleBlock = teamRole(user, visit, ["maid"]);
   if (roleBlock) return deny(state, user, "NOT_AUTHORISED", roleBlock);
   if (visit.deliveryStatus === "success" || visit.collectionStatus === "success") {
     return deny(state, user, "STATE_CONFLICT", "Part of this visit is already saved. Record the other outcome on its own.");
@@ -509,7 +520,7 @@ export function failCollection(state: SandboxState, user: StaffUser, visitId: st
 export function completeVisit(state: SandboxState, user: StaffUser, visitId: string): Outcome {
   const visit = findVisit(state, visitId);
   if (!visit) return deny(state, user, "WRONG_VISIT", "That visit is not in the sandbox.");
-  const roleBlock = teamRole(user, visit, ["maid", "driver"]);
+  const roleBlock = teamRole(user, visit, ["maid"]);
   if (roleBlock) return deny(state, user, "NOT_AUTHORISED", roleBlock);
   if (visit.status === "completed" || visit.status === "partially_completed" || visit.status === "failed") {
     return note(state, user, "This visit is already closed.");
@@ -535,8 +546,8 @@ export function completeVisit(state: SandboxState, user: StaffUser, visitId: str
 export function receiveBag(state: SandboxState, user: StaffUser, raw: string, clientEventId?: string): Outcome {
   const replayed = replay(state, clientEventId);
   if (replayed) return replayed;
-  if (user.role !== "receiver" && user.role !== "driver") {
-    return deny(state, user, "NOT_AUTHORISED", "The receiver scans bags back in.", clientEventId);
+  if (user.role !== "warehouse") {
+    return deny(state, user, "NOT_AUTHORISED", "Warehouse staff scan bags back in.", clientEventId);
   }
   const parsed = parseQr(raw);
   if (!parsed.ok || parsed.kind !== "BAG") return deny(state, user, "WRONG_QR_TYPE", "Scan a returned BAG.", clientEventId);
@@ -605,8 +616,8 @@ export function receiveBag(state: SandboxState, user: StaffUser, raw: string, cl
 }
 
 export function receiveUninstalledSet(state: SandboxState, user: StaffUser, raw: string): Outcome {
-  if (user.role !== "receiver" && user.role !== "dispatcher") {
-    return deny(state, user, "NOT_AUTHORISED", "The receiver accepts an uninstalled set back into clean storage.");
+  if (user.role !== "warehouse") {
+    return deny(state, user, "NOT_AUTHORISED", "Warehouse staff accept an uninstalled set back into clean storage.");
   }
   const parsed = parseQr(raw);
   if (!parsed.ok || parsed.kind !== "SET") return deny(state, user, "WRONG_QR_TYPE", "Scan the SET tag.");
@@ -633,7 +644,7 @@ export function scanReturnItem(
 ): Outcome {
   const replayed = replay(state, clientEventId);
   if (replayed) return replayed;
-  if (user.role !== "receiver") return deny(state, user, "NOT_AUTHORISED", "The receiver scans dirty pieces.", clientEventId);
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff scan dirty pieces.", clientEventId);
   const intake = state.intakes.find((entry) => entry.id === intakeId);
   if (!intake || intake.status !== "open") return deny(state, user, "STATE_CONFLICT", "Open a returned bag before scanning pieces.", clientEventId);
   const parsed = parseQr(raw);
@@ -712,7 +723,7 @@ export function scanReturnItem(
 }
 
 export function finaliseIntake(state: SandboxState, user: StaffUser, intakeId: string): Outcome {
-  if (user.role !== "receiver") return deny(state, user, "NOT_AUTHORISED", "The receiver finishes a return.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff finish a return.");
   const intake = state.intakes.find((entry) => entry.id === intakeId);
   if (!intake || intake.status !== "open") return deny(state, user, "STATE_CONFLICT", "That return is not open.");
   const missing = intake.expectedItemIds.filter((id) => !intake.scannedItemIds.includes(id));
@@ -749,7 +760,7 @@ export function finaliseIntake(state: SandboxState, user: StaffUser, intakeId: s
 }
 
 export function startBatch(state: SandboxState, user: StaffUser): Outcome {
-  if (user.role !== "laundry") return deny(state, user, "NOT_AUTHORISED", "Laundry opens a wash batch.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff open a wash batch.");
   const already = new Set(state.batches.flatMap((batch) => batch.itemIds));
   const waiting = state.items.filter((item) => item.status === "in_laundry" && !already.has(item.id)).map((item) => item.id);
   if (waiting.length === 0) return deny(state, user, "STATE_CONFLICT", "No reconciled pieces are waiting for a wash batch.");
@@ -765,7 +776,7 @@ export function startBatch(state: SandboxState, user: StaffUser): Outcome {
 export function releaseCleanItem(state: SandboxState, user: StaffUser, raw: string, clientEventId?: string): Outcome {
   const replayed = replay(state, clientEventId);
   if (replayed) return replayed;
-  if (user.role !== "laundry") return deny(state, user, "NOT_AUTHORISED", "Laundry scans a piece clean.", clientEventId);
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff scan a piece clean.", clientEventId);
   const parsed = parseQr(raw);
   if (!parsed.ok || parsed.kind !== "ITEM") return deny(state, user, "WRONG_QR_TYPE", "Scan an ITEM tag.", clientEventId);
   const item = state.items.find((entry) => entry.id === parsed.id);
@@ -796,7 +807,7 @@ export function releaseCleanItem(state: SandboxState, user: StaffUser, raw: stri
 }
 
 export function quarantineItem(state: SandboxState, user: StaffUser, raw: string): Outcome {
-  if (user.role !== "laundry") return deny(state, user, "NOT_AUTHORISED", "Laundry quarantines a piece.");
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff mark a piece damaged.");
   const parsed = parseQr(raw);
   if (!parsed.ok || parsed.kind !== "ITEM") return deny(state, user, "WRONG_QR_TYPE", "Scan an ITEM tag.");
   const item = state.items.find((entry) => entry.id === parsed.id);
@@ -814,7 +825,7 @@ export function quarantineItem(state: SandboxState, user: StaffUser, raw: string
 export function sanitiseBag(state: SandboxState, user: StaffUser, raw: string, clientEventId?: string): Outcome {
   const replayed = replay(state, clientEventId);
   if (replayed) return replayed;
-  if (user.role !== "laundry") return deny(state, user, "NOT_AUTHORISED", "Laundry records bag sanitation.", clientEventId);
+  if (user.role !== "warehouse") return deny(state, user, "NOT_AUTHORISED", "Warehouse staff record bag sanitation.", clientEventId);
   const parsed = parseQr(raw);
   if (!parsed.ok || parsed.kind !== "BAG") return deny(state, user, "WRONG_QR_TYPE", "Scan a BAG tag.", clientEventId);
   const bag = state.bags.find((entry) => entry.id === parsed.id);

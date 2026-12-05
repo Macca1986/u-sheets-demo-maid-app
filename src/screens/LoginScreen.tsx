@@ -1,13 +1,16 @@
 import { resetSandbox, signIn } from "../api/client.ts";
 import type { StaffUser } from "../domain/types.ts";
 
+const ROLE_LABEL: Record<StaffUser["role"], string> = {
+  maid: "Maid",
+  driver: "Driver",
+  warehouse: "Warehouse",
+};
+
 const ROLE_NOTE: Record<StaffUser["role"], string> = {
-  maid: "Install and collect are separate.",
-  driver: "Load bags and mark arrival.",
-  packer: "Assemble sets and pack bags. No customer name.",
-  receiver: "Returned bags, then each piece.",
-  laundry: "QC and bag sanitation. Names stay hidden.",
-  dispatcher: "Allocate a ready set to a customer. The bag comes after.",
+  maid: "Scan the delivery bag, mark the fresh set delivered, and put the old set back in that bag.",
+  driver: "Scan bags onto the van.",
+  warehouse: "Assemble sets, allocate and pack bags, receive returns, and mark damage.",
 };
 
 export function LoginScreen({ staff }: { staff: StaffUser[] }) {
@@ -23,7 +26,7 @@ export function LoginScreen({ staff }: { staff: StaffUser[] }) {
                   <strong>{person.name}</strong>
                   <span className="quiet">{ROLE_NOTE[person.role]}</span>
                 </span>
-                <span className="role">{person.role}</span>
+                <span className="role">{ROLE_LABEL[person.role]}</span>
               </button>
             </li>
           ))}

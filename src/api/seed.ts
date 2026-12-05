@@ -37,10 +37,7 @@ const finalSet = pieceRun(301, "SET-00310", "with_customer_inferred", "with_cust
 const staff: StaffUser[] = [
   { id: "staff-maid", name: "Maid 1", role: "maid", teamId: "team-1", siteId: "dubai-pilot" },
   { id: "staff-driver", name: "Driver 1", role: "driver", teamId: "team-1", siteId: "dubai-pilot" },
-  { id: "staff-packer", name: "Packer 1", role: "packer", teamId: null, siteId: "laundry-partner" },
-  { id: "staff-receiver", name: "Receiver 1", role: "receiver", teamId: null, siteId: "laundry-partner" },
-  { id: "staff-laundry", name: "Laundry 1", role: "laundry", teamId: null, siteId: "laundry-partner" },
-  { id: "staff-dispatcher", name: "Dispatcher 1", role: "dispatcher", teamId: null, siteId: "dubai-pilot" },
+  { id: "staff-warehouse", name: "Warehouse", role: "warehouse", teamId: null, siteId: "laundry-partner" },
 ];
 
 function visit(entry: ServiceVisit): ServiceVisit {

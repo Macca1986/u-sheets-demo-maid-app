@@ -36,7 +36,7 @@ export function LaundryScreen({ onBack }: { onBack: () => void }) {
         <button type="button" className="text-button" onClick={onBack}>
           Back to today
         </button>
-        <p className="lede">A finished wash does not make a piece clean. Scan the piece itself. Customer names stay hidden.</p>
+        <p className="lede">A finished wash does not make a piece clean. Scan the piece itself, or mark it damaged.</p>
         <Notice response={response} />
         <p className="quiet">{waiting} pieces are in laundry. {batch ? batch.id : "No batch is open"}.</p>
         <button type="button" className="secondary" onClick={() => report(openBatch())}>

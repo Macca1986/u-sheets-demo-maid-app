@@ -12,6 +12,6 @@ npm test
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in as a sandbox role. A dispatcher reserves `SET-00287` before a packer puts it in `BAG-0002`. The maid then installs and collects as two separate outcomes. A returned bag does not count the pieces inside it.
+Open http://localhost:5173 and sign in as Warehouse, Driver, or Maid. Warehouse reserves `SET-00287` and packs it in `BAG-0002`. The driver scans that bag onto the van. The maid scans the bag, marks the fresh set delivered, and puts the old set back in the same bag. A returned bag does not count the pieces inside it.
 
 The public prototype, once this branch is published, is https://macca1986.github.io/u-sheets-demo-maid-app/

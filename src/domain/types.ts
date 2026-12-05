@@ -1,4 +1,4 @@
-export type Role = "maid" | "driver" | "packer" | "receiver" | "laundry" | "dispatcher";
+export type Role = "maid" | "driver" | "warehouse";
 
 export type QrKind = "ITEM" | "SET" | "BAG";
 

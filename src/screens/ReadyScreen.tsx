@@ -13,7 +13,7 @@ export function ReadyScreen({ onBack }: { onBack: () => void }) {
         <button type="button" className="text-button" onClick={onBack}>
           Back to today
         </button>
-        <p className="lede">Ready sets sit in clean storage. Print the set QR and stick it on the wrap. A dispatcher allocates the set to a customer before it goes in a bag.</p>
+        <p className="lede">Ready sets sit in clean storage. Print the set QR and stick it on the wrap, then allocate the set to a customer before it goes in a bag.</p>
         <Notice response={response} />
         {ready.length === 0 && <p className="quiet">No ready set is in storage.</p>}
         {ready.map((set) => (
