@@ -8,13 +8,6 @@ type BarcodeDetectorInstance = {
 
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorInstance;
 
-export function normalizeCode(raw: string): string {
-  const trimmed = raw.trim();
-  const match = trimmed.match(/US-[A-Z]+-\d+/i);
-  if (match) return match[0].toUpperCase();
-  return trimmed;
-}
-
 export function createDetector(): BarcodeDetectorInstance | null {
   const Ctor = (globalThis as { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
   if (!Ctor) return null;
@@ -89,7 +82,7 @@ export function cameraErrorMessage(error: unknown): string {
     return "Camera permission is blocked. Allow it in the browser settings, or upload a photo of the tag.";
   }
   if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return "No camera was found. Upload a photo, or use a demo tag below.";
+    return "No camera was found. Upload a photo, or type a sample code.";
   }
   if (name === "NotReadableError" || name === "TrackStartError") {
     return "The camera is busy in another app. Close it and try again.";
@@ -97,5 +90,5 @@ export function cameraErrorMessage(error: unknown): string {
   if (name === "SecurityError") {
     return "The camera needs a secure page. On a phone, run npm run dev:phone and open the https link.";
   }
-  return "The camera didn’t start. Upload a photo, or use a demo tag.";
+  return "The camera didn’t start. Upload a photo, or type a sample code.";
 }

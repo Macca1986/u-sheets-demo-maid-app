@@ -1,18 +1,17 @@
-# Uber Sheets maid demo
+# Uber Sheets staff sandbox
 
-Mobile web app that scans the QR tag on a linen item and shows that piece: what it is, where it is, and the next step for the person holding it.
+Mobile staff app for scanning linen tags. This build is a **sandbox**. It is not connected to the Uber Sheets dashboard, and a scan does not move inventory.
 
-## On a phone
+Phase 0 gap analysis: `docs/INTEGRATION_GAP_ANALYSIS.md`.
 
-Open https://macca1986.github.io/u-sheets-demo-maid-app/
-
-Allow the camera, then scan a linen tag. The Demo tags tab on a computer shows codes you can point the phone at.
-
-## On this computer
+## Try it
 
 ```bash
 npm install
+npm test
 npm run dev
 ```
 
-Open http://localhost:5173. The camera works on localhost. You can also type a tag code, upload a photo of a QR code, or tap a demo tag.
+Open http://localhost:5173, sign in as a sandbox role, and identify a code from the Codes tab. Tags look like `US1:SET:SET-00287`.
+
+The public prototype, once this branch is published, is https://macca1986.github.io/u-sheets-demo-maid-app/
