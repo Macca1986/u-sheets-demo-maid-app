@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { currentUser, getState, signOut, subscribe } from "./api/client.ts";
 import type { QueueItem, StaffTask, StaffUser } from "./domain/types.ts";
 import { ActivityScreen } from "./screens/ActivityScreen.tsx";
@@ -14,6 +14,7 @@ import { ReadyScreen } from "./screens/ReadyScreen.tsx";
 import { ReceiveScreen } from "./screens/ReceiveScreen.tsx";
 import { ReconcileScreen } from "./screens/ReconcileScreen.tsx";
 import { ReserveScreen } from "./screens/ReserveScreen.tsx";
+import { PracticeSheet } from "./screens/PracticeSheet.tsx";
 import { ScanScreen } from "./screens/ScanScreen.tsx";
 import { VisitScreen } from "./screens/VisitScreen.tsx";
 
@@ -26,6 +27,12 @@ type OpenTask = {
 };
 
 export default function App() {
+  const hash = useHash();
+  if (hash === "#practice") return <PracticeSheet />;
+  return <StaffApp />;
+}
+
+function StaffApp() {
   const state = useSyncExternalStore(subscribe, getState);
   const user = currentUser();
   const [tab, setTab] = useState<Tab>("today");
@@ -161,6 +168,16 @@ function TaskHost({
       </div>
     </div>
   );
+}
+
+function useHash(): string {
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const onChange = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  return hash;
 }
 
 function titleFor(tab: Tab, task: StaffTask | null, signedIn: boolean): string {

@@ -26,6 +26,17 @@ html, body, #root { height: 100%; }
 
 body { margin: 0; overflow: hidden; }
 
+html:has(.practice),
+body:has(.practice),
+#root:has(.practice) {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+a.text-button { display: inline-flex; align-items: center; text-decoration: none; }
+
 button, input { font: inherit; color: inherit; }
 
 button { cursor: pointer; }
@@ -305,6 +316,50 @@ h2 {
   0% { top: 20%; }
   50% { top: 76%; }
   100% { top: 20%; }
+}
+
+.practice {
+  min-height: 100vh;
+  padding: 28px 24px 72px;
+  background: var(--paper);
+}
+
+.practice-head {
+  max-width: 1100px;
+  margin: 0 auto 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.practice h1,
+.practice-lede {
+  max-width: 1100px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.practice h1 { margin-top: 0; }
+
+.practice-grid {
+  list-style: none;
+  margin: 20px auto 0;
+  padding: 0;
+  max-width: 1100px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.practice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px;
 }
 
 @media (min-width: 520px) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { toDataURL } from "qrcode";
 import { SAMPLE_CODES } from "../api/seed.ts";
+import { tagImage } from "../features/scan/tagImage.ts";
 
 export function CodesScreen({ onIdentify }: { onIdentify: (payload: string) => void }) {
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -10,13 +10,7 @@ export function CodesScreen({ onIdentify }: { onIdentify: (payload: string) => v
     (async () => {
       const entries = await Promise.all(
         SAMPLE_CODES.map(async (code) => {
-          const url = await toDataURL(code.payload, {
-            errorCorrectionLevel: "H",
-            margin: 4,
-            width: 640,
-            color: { dark: "#000000", light: "#ffffff" },
-          });
-          return [code.payload, url] as const;
+          return [code.payload, await tagImage(code.payload)] as const;
         }),
       );
       if (!cancelled) setUrls(Object.fromEntries(entries));
@@ -30,8 +24,11 @@ export function CodesScreen({ onIdentify }: { onIdentify: (payload: string) => v
     <div className="screen">
       <div className="pad stack">
         <p className="lede">
-          Open this tab on the laptop. On the phone, open Scan and hold the camera so one code fills the frame. A hand’s width away is close enough.
+          One code at a time lives here. For a full king set, open the practice sheet on the laptop and scan it with the phone.
         </p>
+        <a className="text-button" href="#practice">
+          Open the practice sheet
+        </a>
         <ul className="tag-list">
           {SAMPLE_CODES.map((code) => (
             <li key={code.payload} className="tag-card">

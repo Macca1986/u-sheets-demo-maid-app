@@ -190,6 +190,16 @@ export function createSeed(): SandboxState {
   };
 }
 
+export const PRACTICE_ITEMS = [
+  { payload: "US1:ITEM:ITM-000201", caption: "King fitted sheet" },
+  { payload: "US1:ITEM:ITM-000202", caption: "King flat sheet" },
+  { payload: "US1:ITEM:ITM-000203", caption: "King duvet cover" },
+  { payload: "US1:ITEM:ITM-000204", caption: "Pillowcase 1" },
+  { payload: "US1:ITEM:ITM-000205", caption: "Pillowcase 2" },
+  { payload: "US1:ITEM:ITM-000206", caption: "Pillowcase 3" },
+  { payload: "US1:ITEM:ITM-000207", caption: "Pillowcase 4" },
+] as const;
+
 export const SAMPLE_CODES = [
   { payload: "US1:ITEM:ITM-000101", caption: "King fitted sheet in the ready set" },
   { payload: "US1:SET:SET-00287", caption: "Ready king set, no bag and no customer" },
