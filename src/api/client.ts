@@ -1,14 +1,36 @@
 import { presentVisit, resolveQr, visibleAudit, workQueue } from "./mockServer.ts";
+import {
+  addItemToDraft,
+  arrive,
+  assignBag,
+  assignCollectionBag,
+  collectSet,
+  completeVisit,
+  failAccess,
+  failCollection,
+  failDelivery,
+  finaliseIntake,
+  finaliseSet,
+  installSet,
+  loadBag,
+  quarantineItem,
+  receiveBag,
+  receiveUninstalledSet,
+  releaseCleanItem,
+  releaseReservation,
+  removeDraftItem,
+  reserveSet,
+  sanitiseBag,
+  scanReturnItem,
+  startAssembly,
+  startBatch,
+  voidSet,
+  departRoute,
+} from "./operations.ts";
 import { createSeed } from "./seed.ts";
-import type { QrKind, SandboxState, StaffUser } from "../domain/types.ts";
+import type { ActionResponse, QrKind, SandboxState, StaffUser } from "../domain/types.ts";
 
-const STORAGE_KEY = "uber-sheets-sandbox-v1";
-
-type Persisted = {
-  sessionUserId: string | null;
-  audit: SandboxState["audit"];
-  nextAudit: number;
-};
+const STORAGE_KEY = "uber-sheets-sandbox-v2";
 
 let state = loadState();
 const listeners = new Set<() => void>();
@@ -32,7 +54,11 @@ export function signIn(userId: string): void {
 }
 
 export function signOut(): void {
-  commit({ ...createSeed(), sessionUserId: null });
+  commit({ ...state, sessionUserId: null });
+}
+
+export function resetSandbox(): void {
+  commit(createSeed());
 }
 
 export function identify(raw: string, expectedKind?: QrKind) {
@@ -54,12 +80,57 @@ export function queueFor(user: StaffUser) {
   return workQueue(state, user);
 }
 
-export function visitFor(user: StaffUser) {
-  return presentVisit(state, user);
+export function visitFor(user: StaffUser, visitId?: string) {
+  return presentVisit(state, user, visitId);
 }
 
 export function activityFor(user: StaffUser) {
   return visibleAudit(state, user);
+}
+
+export const beginAssembly = () => act(startAssembly);
+export const scanPiece = (raw: string) => act((current, user) => addItemToDraft(current, user, raw, eventId()));
+export const undoPiece = (itemId: string) => act((current, user) => removeDraftItem(current, user, itemId));
+export const closeSet = () => act(finaliseSet);
+export const voidReadySet = (setId: string) => act((current, user) => voidSet(current, user, setId));
+export const reserve = (visitId: string, setId: string) => act((current, user) => reserveSet(current, user, visitId, setId));
+export const releaseHold = (visitId: string) => act((current, user) => releaseReservation(current, user, visitId));
+export const packBag = (visitId: string, setQr: string, bagQr: string) =>
+  act((current, user) => assignBag(current, user, visitId, setQr, bagQr, eventId()));
+export const packCollectionBag = (visitId: string, bagQr: string) =>
+  act((current, user) => assignCollectionBag(current, user, visitId, bagQr));
+export const loadVehicle = (raw: string) => act((current, user) => loadBag(current, user, raw, eventId()));
+export const leaveDepot = () => act(departRoute);
+export const markArrival = (visitId: string, raw: string) => act((current, user) => arrive(current, user, visitId, raw, eventId()));
+export const markInstalled = (visitId: string) => act((current, user) => installSet(current, user, visitId));
+export const markCollected = (visitId: string, raw: string) =>
+  act((current, user) => collectSet(current, user, visitId, raw, eventId()));
+export const markNoAccess = (visitId: string) => act((current, user) => failAccess(current, user, visitId));
+export const markDeliveryFailed = (visitId: string) => act((current, user) => failDelivery(current, user, visitId));
+export const markCollectionFailed = (visitId: string) => act((current, user) => failCollection(current, user, visitId));
+export const closeVisit = (visitId: string) => act((current, user) => completeVisit(current, user, visitId));
+export const takeBagBack = (raw: string) => act((current, user) => receiveBag(current, user, raw, eventId()));
+export const restockSet = (raw: string) => act((current, user) => receiveUninstalledSet(current, user, raw));
+export const scanDirty = (intakeId: string, raw: string, damaged: boolean) =>
+  act((current, user) => scanReturnItem(current, user, intakeId, raw, damaged, eventId()));
+export const closeIntake = (intakeId: string) => act((current, user) => finaliseIntake(current, user, intakeId));
+export const openBatch = () => act(startBatch);
+export const scanClean = (raw: string) => act((current, user) => releaseCleanItem(current, user, raw, eventId()));
+export const markQuarantine = (raw: string) => act((current, user) => quarantineItem(current, user, raw));
+export const cleanBag = (raw: string) => act((current, user) => sanitiseBag(current, user, raw, eventId()));
+
+function act(run: (current: SandboxState, user: StaffUser) => { state: SandboxState; response: ActionResponse }): ActionResponse {
+  const user = currentUser();
+  if (!user) {
+    return { result: "rejected", errorCode: "NOT_AUTHORISED", message: "Sign in before this action.", inventoryChanged: false };
+  }
+  const outcome = run(state, user);
+  commit(outcome.state);
+  return outcome.response;
+}
+
+function eventId(): string {
+  return crypto.randomUUID();
 }
 
 function commit(next: SandboxState) {
@@ -74,13 +145,9 @@ function loadState(): SandboxState {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return seed;
-    const saved = JSON.parse(raw) as Persisted;
-    return {
-      ...seed,
-      sessionUserId: saved.sessionUserId,
-      audit: Array.isArray(saved.audit) ? saved.audit : [],
-      nextAudit: typeof saved.nextAudit === "number" ? saved.nextAudit : 1,
-    };
+    const saved = JSON.parse(raw) as SandboxState;
+    if (!Array.isArray(saved.visits) || !Array.isArray(saved.items) || !Array.isArray(saved.staff)) return seed;
+    return { ...seed, ...saved, staff: seed.staff };
   } catch {
     return seed;
   }
@@ -88,10 +155,5 @@ function loadState(): SandboxState {
 
 function persist(next: SandboxState) {
   if (typeof sessionStorage === "undefined") return;
-  const body: Persisted = {
-    sessionUserId: next.sessionUserId,
-    audit: next.audit,
-    nextAudit: next.nextAudit,
-  };
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(body));
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
 }

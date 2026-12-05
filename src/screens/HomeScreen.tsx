@@ -3,7 +3,7 @@ import type { QueueItem, StaffUser } from "../domain/types.ts";
 
 type HomeScreenProps = {
   user: StaffUser;
-  onOpen: (screen: QueueItem["screen"]) => void;
+  onOpen: (item: QueueItem) => void;
 };
 
 export function HomeScreen({ user, onOpen }: HomeScreenProps) {
@@ -11,11 +11,11 @@ export function HomeScreen({ user, onOpen }: HomeScreenProps) {
   return (
     <div className="screen">
       <div className="pad stack">
-        <p className="lede">Next work for {user.name}. Scanning from here only identifies a tag.</p>
+        <p className="lede">Next work for {user.name}. Sign out to change role. Stock stays until the sandbox is reset.</p>
         <ul className="choice-list">
           {queue.map((item) => (
             <li key={item.id}>
-              <button type="button" className="choice" onClick={() => onOpen(item.screen)}>
+              <button type="button" className="choice" onClick={() => onOpen(item)}>
                 <span>
                   <strong>{item.title}</strong>
                   <span className="quiet">{item.detail}</span>

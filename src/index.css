@@ -106,6 +106,8 @@ h2 {
 
 .primary { border: 0; background: var(--navy); color: white; }
 
+.primary:disabled { opacity: 0.45; }
+
 .secondary { border: 1px solid var(--line); background: var(--card); font-weight: 600; }
 
 .choice-list, .tag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -268,6 +270,19 @@ h2 {
 .qr-fallback { width: 96px; height: 96px; background: var(--paper); }
 
 .tag-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+.item-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 8px 12px;
+}
+
+.item-line > span { display: flex; flex-direction: column; gap: 2px; }
 
 .log-row {
   display: flex;

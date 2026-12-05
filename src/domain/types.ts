@@ -2,13 +2,49 @@ export type Role = "maid" | "driver" | "packer" | "receiver" | "laundry" | "disp
 
 export type QrKind = "ITEM" | "SET" | "BAG";
 
-export type ItemStatus = "packed_in_set" | "with_customer_inferred";
+export type ItemStatus =
+  | "clean_available"
+  | "packed_in_set"
+  | "in_transit_clean"
+  | "with_customer_inferred"
+  | "expected_dirty_return"
+  | "dirty_received_verified"
+  | "in_laundry"
+  | "quarantined"
+  | "missing_pending_investigation"
+  | "retired";
 
-export type SetStatus = "ready_unallocated" | "installed_at_customer";
+export type SetStatus =
+  | "assembling"
+  | "ready_unallocated"
+  | "reserved_for_visit"
+  | "packed_in_bag"
+  | "loaded"
+  | "at_visit"
+  | "installed_at_customer"
+  | "dirty_collected_unverified"
+  | "bag_returned"
+  | "reconciling"
+  | "closed"
+  | "exception"
+  | "voided";
 
-export type BagStatus = "empty_available_sanitised";
+export type BagStatus =
+  | "empty_available_sanitised"
+  | "packed_clean"
+  | "loaded_outbound"
+  | "at_visit"
+  | "carrying_dirty_expected"
+  | "returning_empty"
+  | "received_dirty"
+  | "received_empty"
+  | "sanitisation_required";
 
-export type VisitStatus = "assigned";
+export type VisitStatus = "assigned" | "in_progress" | "completed" | "partially_completed" | "failed";
+
+export type Outcome = "pending" | "success" | "failed" | "not_required";
+
+export type CargoType = "none" | "clean_set" | "expected_dirty_return" | "empty_collection";
 
 export type StaffUser = {
   id: string;
@@ -22,9 +58,10 @@ export type InventoryItem = {
   id: string;
   type: string;
   category: string;
+  size: "king" | "queen";
   status: ItemStatus;
-  setId: string;
-  custody: "warehouse_laundry_site" | "with_customer";
+  setId: string | null;
+  custody: "warehouse_laundry_site" | "with_customer" | "vehicle" | "return_unverified";
   verification: "verified" | "inferred";
 };
 
@@ -34,12 +71,17 @@ export type DigitalSet = {
   status: SetStatus;
   memberIds: string[];
   customerLabel: string | null;
+  visitId: string | null;
+  version: number;
 };
 
 export type TransportBag = {
   id: string;
   status: BagStatus;
   cargoSetId: string | null;
+  cargoType: CargoType;
+  visitId: string | null;
+  version: number;
 };
 
 export type ServiceVisit = {
@@ -48,12 +90,44 @@ export type ServiceVisit = {
   packageLabel: string;
   windowLabel: string;
   teamId: string;
+  vehicleId: string;
   status: VisitStatus;
-  deliveryStatus: "pending";
-  collectionStatus: "pending";
+  deliveryRequired: boolean;
+  collectionRequired: boolean;
+  deliveryStatus: Outcome;
+  collectionStatus: Outcome;
   outboundSetId: string | null;
-  expectedReturnSetId: string;
+  expectedReturnSetId: string | null;
   bagId: string | null;
+  arrived: boolean;
+};
+
+export type ReturnIntake = {
+  id: string;
+  bagId: string;
+  visitId: string;
+  expectedSetId: string;
+  expectedItemIds: string[];
+  scannedItemIds: string[];
+  unexpectedItemIds: string[];
+  damagedItemIds: string[];
+  status: "open" | "closed";
+};
+
+export type LaundryBatch = {
+  id: string;
+  itemIds: string[];
+  status: "open" | "closed";
+};
+
+export type ExceptionCase = {
+  id: string;
+  type: "missing_item" | "unexpected_item" | "damaged_item";
+  message: string;
+  itemId: string | null;
+  setId: string | null;
+  bagId: string | null;
+  visitId: string | null;
 };
 
 export type AuditEvent = {
@@ -61,10 +135,33 @@ export type AuditEvent = {
   at: string;
   actorId: string;
   actorName: string;
-  kind: "qr_resolved" | "qr_rejected";
+  kind: "qr_resolved" | "qr_rejected" | "saved" | "blocked";
   payload: string | null;
   message: string;
-  inventoryChanged: false;
+  inventoryChanged: boolean;
+};
+
+export type ActionError =
+  | "NOT_AUTHORISED"
+  | "UNKNOWN_QR"
+  | "WRONG_QR_TYPE"
+  | "ITEM_ALREADY_ASSIGNED"
+  | "INVALID_PACKAGE_CONTENTS"
+  | "SET_NOT_RESERVED"
+  | "BAG_NOT_AVAILABLE"
+  | "BAG_NOT_SANITISED"
+  | "ALREADY_SCANNED"
+  | "STATE_CONFLICT"
+  | "WRONG_VISIT"
+  | "INCOMPLETE_MANIFEST"
+  | "UNEXPECTED_ITEM"
+  | "VISIT_ALREADY_COMPLETED";
+
+export type ActionResponse = {
+  result: "applied" | "rejected";
+  errorCode?: ActionError;
+  message: string;
+  inventoryChanged: boolean;
 };
 
 export type SandboxState = {
@@ -72,9 +169,17 @@ export type SandboxState = {
   items: InventoryItem[];
   sets: DigitalSet[];
   bags: TransportBag[];
-  visit: ServiceVisit;
+  visits: ServiceVisit[];
+  intakes: ReturnIntake[];
+  batches: LaundryBatch[];
+  exceptions: ExceptionCase[];
   audit: AuditEvent[];
+  applied: Record<string, ActionResponse>;
   nextAudit: number;
+  nextSet: number;
+  nextIntake: number;
+  nextBatch: number;
+  nextException: number;
   sessionUserId: string | null;
 };
 
@@ -94,11 +199,25 @@ export type ResolveResponse = {
   inventoryChanged: false;
 };
 
+export type StaffTask =
+  | "assemble"
+  | "ready"
+  | "pack"
+  | "reserve"
+  | "load"
+  | "visit"
+  | "receive"
+  | "reconcile"
+  | "laundry"
+  | "exceptions";
+
 export type QueueItem = {
   id: string;
   title: string;
   detail: string;
-  screen: "visit" | "scan";
+  task: StaffTask;
+  visitId?: string;
+  intakeId?: string;
 };
 
 export type VisitView = {
@@ -108,9 +227,18 @@ export type VisitView = {
   customerLabel: string | null;
   accessNote: string | null;
   outboundSetId: string | null;
-  expectedReturnSetId: string;
+  expectedReturnSetId: string | null;
   bagId: string | null;
+  arrived: boolean;
+  status: VisitStatus;
   statusLabel: string;
   deliveryLabel: string;
   collectionLabel: string;
+  deliveryStatus: Outcome;
+  collectionStatus: Outcome;
+  deliveryRequired: boolean;
+  collectionRequired: boolean;
+  bagStatus: string | null;
+  freshSetStatus: string | null;
+  previousSetStatus: string | null;
 };

@@ -19,7 +19,7 @@ test("resolving a set does not change stock", () => {
   assert.equal(outcome.state.items, state.items);
   assert.equal(outcome.state.sets, state.sets);
   assert.equal(outcome.state.bags, state.bags);
-  assert.equal(outcome.state.visit, state.visit);
+  assert.equal(outcome.state.visits, state.visits);
   assert.equal(outcome.state.sets[1].status, "ready_unallocated");
   assert.equal(outcome.state.audit.length, 1);
 });

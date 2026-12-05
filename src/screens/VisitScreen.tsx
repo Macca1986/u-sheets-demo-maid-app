@@ -1,8 +1,24 @@
-import { visitFor } from "../api/client.ts";
+import { useState } from "react";
+import {
+  closeVisit,
+  markArrival,
+  markCollected,
+  markCollectionFailed,
+  markDeliveryFailed,
+  markInstalled,
+  markNoAccess,
+  visitFor,
+} from "../api/client.ts";
 import type { StaffUser } from "../domain/types.ts";
+import { ScanBox } from "../features/scan/ScanBox.tsx";
+import { Notice } from "./Notice.tsx";
+import { useReport } from "./useReport.ts";
 
-export function VisitScreen({ user, onBack, onScan }: { user: StaffUser; onBack: () => void; onScan: () => void }) {
-  const result = visitFor(user);
+export function VisitScreen({ user, visitId, onBack }: { user: StaffUser; visitId: string; onBack: () => void }) {
+  const result = visitFor(user, visitId);
+  const [response, report] = useReport();
+  const [confirm, setConfirm] = useState<"access" | "delivery" | "collection" | null>(null);
+
   if (!result.ok) {
     return (
       <div className="screen">
@@ -15,36 +31,40 @@ export function VisitScreen({ user, onBack, onScan }: { user: StaffUser; onBack:
       </div>
     );
   }
+
   const visit = result.visit;
+  const closed = visit.status === "completed" || visit.status === "partially_completed" || visit.status === "failed";
+  const field = user.role === "maid" || user.role === "driver";
+  const maid = user.role === "maid";
+  const deliveryOpen = visit.deliveryRequired && visit.deliveryStatus === "pending";
+  const collectionOpen = visit.collectionRequired && visit.collectionStatus === "pending";
+  const noSuccess = visit.deliveryStatus !== "success" && visit.collectionStatus !== "success";
+
   return (
     <div className="screen">
       <div className="pad stack">
         <button type="button" className="text-button" onClick={onBack}>
           Back to today
         </button>
-        <p className="eyebrow">Visit</p>
+        <p className="eyebrow">{visit.windowLabel}</p>
         <h2>{visit.customerLabel ?? "Assigned visit"}</h2>
         <p className="mono">{visit.id}</p>
         <dl className="facts">
-          <div>
-            <dt>Window</dt>
-            <dd>{visit.windowLabel}</dd>
-          </div>
           <div>
             <dt>Package</dt>
             <dd>{visit.packageLabel}</dd>
           </div>
           <div>
             <dt>Fresh set</dt>
-            <dd>{visit.outboundSetId ?? "Not reserved"}</dd>
+            <dd>{visit.outboundSetId ?? "None"}</dd>
           </div>
           <div>
             <dt>Bag</dt>
-            <dd>{visit.bagId ?? "Not packed"}</dd>
+            <dd>{visit.bagId ? `${visit.bagId}${visit.bagStatus ? ` · ${visit.bagStatus}` : ""}` : "Not packed"}</dd>
           </div>
           <div>
             <dt>Previous set</dt>
-            <dd>{visit.expectedReturnSetId}</dd>
+            <dd>{visit.expectedReturnSetId ?? "None"}</dd>
           </div>
           <div>
             <dt>Delivery</dt>
@@ -55,11 +75,81 @@ export function VisitScreen({ user, onBack, onScan }: { user: StaffUser; onBack:
             <dd>{visit.collectionLabel}</dd>
           </div>
         </dl>
+        <p className="quiet">Delivery and collection are saved separately. One does not complete the other.</p>
         {visit.accessNote && <p className="quiet">{visit.accessNote}</p>}
-        <p className="banner">Install and collection are not turned on. Identifying a tag will not move stock.</p>
-        <button type="button" className="primary" onClick={onScan}>
-          Identify a tag
-        </button>
+        <Notice response={response} />
+        {field && !closed && !visit.arrived && visit.bagId && (
+          <ScanBox prompt={`Scan arrival bag ${visit.bagId}.`} onCode={(raw) => report(markArrival(visit.id, raw))} />
+        )}
+        {field && !closed && !visit.bagId && <p className="banner">No bag is packed for this visit yet.</p>}
+        {maid && visit.arrived && deliveryOpen && (
+          <button type="button" className="primary" onClick={() => report(markInstalled(visit.id))}>
+            Fresh linen installed
+          </button>
+        )}
+        {maid && visit.arrived && collectionOpen && !deliveryOpen && visit.bagId && (
+          <ScanBox
+            prompt={`Scan ${visit.bagId} once the previous linen is in the bag.`}
+            onCode={(raw) => report(markCollected(visit.id, raw))}
+          />
+        )}
+        {maid && !closed && deliveryOpen && visit.arrived && confirm !== "delivery" && (
+          <button type="button" className="secondary" onClick={() => setConfirm("delivery")}>
+            Delivery failed
+          </button>
+        )}
+        {maid && confirm === "delivery" && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setConfirm(null);
+              report(markDeliveryFailed(visit.id));
+            }}
+          >
+            Confirm delivery failed. Collection stays as it is.
+          </button>
+        )}
+        {maid && !closed && collectionOpen && !deliveryOpen && confirm !== "collection" && (
+          <button type="button" className="secondary" onClick={() => setConfirm("collection")}>
+            Collection failed
+          </button>
+        )}
+        {maid && confirm === "collection" && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setConfirm(null);
+              report(markCollectionFailed(visit.id));
+            }}
+          >
+            Confirm collection failed. The old linen stays put.
+          </button>
+        )}
+        {field && !closed && noSuccess && (deliveryOpen || collectionOpen) && confirm !== "access" && (
+          <button type="button" className="secondary" onClick={() => setConfirm("access")}>
+            No access
+          </button>
+        )}
+        {field && confirm === "access" && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setConfirm(null);
+              report(markNoAccess(visit.id));
+            }}
+          >
+            Confirm no access. Nothing is installed or collected.
+          </button>
+        )}
+        {field && !closed && !deliveryOpen && !collectionOpen && (
+          <button type="button" className="primary" onClick={() => report(closeVisit(visit.id))}>
+            Complete visit
+          </button>
+        )}
+        {user.role === "driver" && <p className="quiet">The maid records install and collection.</p>}
       </div>
     </div>
   );

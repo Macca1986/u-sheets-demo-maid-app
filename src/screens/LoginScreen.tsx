@@ -1,13 +1,13 @@
-import { signIn } from "../api/client.ts";
+import { resetSandbox, signIn } from "../api/client.ts";
 import type { StaffUser } from "../domain/types.ts";
 
 const ROLE_NOTE: Record<StaffUser["role"], string> = {
-  maid: "Today's visit. No stock changes.",
-  driver: "Same visit as the maid. No stock changes.",
-  packer: "Ready sets only. No customer address.",
-  receiver: "Returned bags. A bag scan is not an item count.",
-  laundry: "Wash and QC. Customer names stay hidden.",
-  dispatcher: "Sees the visit and every sandbox scan.",
+  maid: "Install and collect are separate.",
+  driver: "Load bags and mark arrival.",
+  packer: "Assemble sets and pack bags. No customer name.",
+  receiver: "Returned bags, then each piece.",
+  laundry: "QC and bag sanitation. Names stay hidden.",
+  dispatcher: "Reserve a set before anyone packs a bag.",
 };
 
 export function LoginScreen({ staff }: { staff: StaffUser[] }) {
@@ -28,6 +28,9 @@ export function LoginScreen({ staff }: { staff: StaffUser[] }) {
             </li>
           ))}
         </ul>
+        <button type="button" className="text-button" onClick={() => resetSandbox()}>
+          Reset sandbox
+        </button>
       </div>
     </div>
   );
