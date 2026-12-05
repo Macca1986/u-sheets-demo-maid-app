@@ -106,15 +106,15 @@ function packerQueue(state: SandboxState): QueueItem[] {
   items.push({
     id: "ready",
     title: ready.length ? `${ready.length} ready set${ready.length === 1 ? "" : "s"}` : "Ready stock",
-    detail: "Stored with no bag and no customer.",
+    detail: "Print each set QR. A dispatcher allocates it to a customer before it goes in a bag.",
     task: "ready",
   });
   for (const visit of state.visits) {
     if (visit.deliveryRequired && visit.outboundSetId && !visit.bagId) {
       items.push({
         id: `pack-${visit.id}`,
-        title: `Pack ${visit.outboundSetId}`,
-        detail: `${visit.id} · reserved, no bag yet`,
+        title: `Add ${visit.outboundSetId} to a bag`,
+        detail: `${visit.id} · scan the set QR, then an empty sanitised bag`,
         task: "pack",
         visitId: visit.id,
       });
@@ -194,8 +194,8 @@ function dispatcherQueue(state: SandboxState): QueueItem[] {
     if (visit.deliveryRequired && !visit.outboundSetId && visit.status === "assigned") {
       items.push({
         id: `reserve-${visit.id}`,
-        title: `Reserve a set · ${visit.customerLabel}`,
-        detail: `${visit.id} · ${visit.windowLabel} · bag comes after the reservation`,
+        title: `Allocate a set · ${visit.customerLabel}`,
+        detail: `${visit.id} · ${visit.windowLabel} · the bag is packed after this`,
         task: "reserve",
         visitId: visit.id,
       });

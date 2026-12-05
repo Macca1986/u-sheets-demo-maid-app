@@ -15,6 +15,7 @@ import { ReceiveScreen } from "./screens/ReceiveScreen.tsx";
 import { ReconcileScreen } from "./screens/ReconcileScreen.tsx";
 import { ReserveScreen } from "./screens/ReserveScreen.tsx";
 import { PracticeSheet } from "./screens/PracticeSheet.tsx";
+import { SetLabel } from "./screens/SetLabel.tsx";
 import { ScanScreen } from "./screens/ScanScreen.tsx";
 import { VisitScreen } from "./screens/VisitScreen.tsx";
 
@@ -29,6 +30,8 @@ type OpenTask = {
 export default function App() {
   const hash = useHash();
   if (hash === "#practice") return <PracticeSheet />;
+  const label = hash.match(/^#label\/(SET-[A-Z0-9-]+)$/i);
+  if (label) return <SetLabel setId={label[1].toUpperCase()} />;
   return <StaffApp />;
 }
 
@@ -184,7 +187,7 @@ function titleFor(tab: Tab, task: StaffTask | null, signedIn: boolean): string {
   if (!signedIn) return "Staff";
   if (task === "assemble") return "Assemble";
   if (task === "ready") return "Ready stock";
-  if (task === "reserve") return "Reserve";
+  if (task === "reserve") return "Allocate";
   if (task === "pack") return "Pack";
   if (task === "load") return "Load";
   if (task === "visit") return "Visit";

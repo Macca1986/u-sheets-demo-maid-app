@@ -19,6 +19,10 @@ export function parseQr(raw: string): ParsedQr {
   return { ok: true, kind, id, payload: `US1:${kind}:${id}` };
 }
 
+export function setPayload(setId: string): string {
+  return `US1:SET:${setId.trim().toUpperCase()}`;
+}
+
 export function unknownQrMessage(reason: "empty" | "legacy" | "malformed"): string {
   if (reason === "empty") return "Enter a tag code.";
   if (reason === "legacy") return "That code is from the old demo. Sandbox tags start with US1.";

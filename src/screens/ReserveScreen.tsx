@@ -15,30 +15,35 @@ export function ReserveScreen({ onBack }: { onBack: () => void }) {
         <button type="button" className="text-button" onClick={onBack}>
           Back to today
         </button>
-        <p className="lede">Reserve a ready set for a visit first. The bag is packed after that.</p>
+        <p className="lede">Allocate a ready set to a customer. The packer puts it in a bag after that.</p>
         <Notice response={response} />
-        {open.length === 0 && <p className="quiet">No visit is waiting for a set.</p>}
-        {open.map((visit) => (
-          <article key={visit.id} className="log-row">
-            <strong>
-              {visit.customerLabel} · {visit.packageLabel}
-            </strong>
-            <span className="mono">{visit.id}</span>
-            <span className="quiet">{visit.windowLabel}</span>
-            {ready.length === 0 && <span className="quiet">No ready set is free.</span>}
-            {ready.map((set) => (
-              <button key={set.id} type="button" className="primary" onClick={() => report(reserve(visit.id, set.id))}>
-                Reserve {set.id}
-              </button>
-            ))}
-          </article>
-        ))}
+        {ready.length === 0 && <p className="quiet">No ready set is free to allocate.</p>}
+        {ready.map((set) => {
+          const matches = open.filter((visit) => visit.packageLabel.startsWith(set.packageLabel));
+          return (
+            <article key={set.id} className="log-row">
+              <strong>
+                {set.id} · {set.packageLabel}
+              </strong>
+              <span className="quiet">{set.memberIds.length} items · no bag · no customer</span>
+              <a className="text-button" href={`#label/${set.id}`}>
+                Print the set QR
+              </a>
+              {matches.length === 0 && <span className="quiet">No customer is waiting for this package.</span>}
+              {matches.map((visit) => (
+                <button key={visit.id} type="button" className="primary" onClick={() => report(reserve(visit.id, set.id))}>
+                  Allocate to {visit.customerLabel} · {visit.windowLabel}
+                </button>
+              ))}
+            </article>
+          );
+        })}
         {held.map((visit) => (
           <article key={`held-${visit.id}`} className="log-row">
-            <strong>{visit.outboundSetId} is reserved</strong>
-            <span className="quiet">
-              {visit.id} · no bag yet
-            </span>
+            <strong>
+              {visit.outboundSetId} is allocated to {visit.customerLabel}
+            </strong>
+            <span className="quiet">{visit.id} · no bag yet</span>
             <button type="button" className="secondary" onClick={() => report(releaseHold(visit.id))}>
               Release reservation
             </button>

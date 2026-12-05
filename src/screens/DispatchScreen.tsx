@@ -39,7 +39,12 @@ export function DispatchScreen({ visitId, onBack }: { visitId: string; onBack: (
           Back to today
         </button>
         <p className="eyebrow">{visit.id}</p>
-        <h2>{collectionOnly ? "Empty collection bag" : `Pack ${visit.outboundSetId}`}</h2>
+        <h2>{collectionOnly ? "Empty collection bag" : `Add ${visit.outboundSetId} to a bag`}</h2>
+        {!collectionOnly && visit.outboundSetId && (
+          <a className="text-button" href={`#label/${visit.outboundSetId}`}>
+            Print the set QR
+          </a>
+        )}
         <Notice response={response} />
         {collectionOnly && (
           <>

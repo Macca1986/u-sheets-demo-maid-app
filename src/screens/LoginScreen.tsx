@@ -7,7 +7,7 @@ const ROLE_NOTE: Record<StaffUser["role"], string> = {
   packer: "Assemble sets and pack bags. No customer name.",
   receiver: "Returned bags, then each piece.",
   laundry: "QC and bag sanitation. Names stay hidden.",
-  dispatcher: "Reserve a set before anyone packs a bag.",
+  dispatcher: "Allocate a ready set to a customer. The bag comes after.",
 };
 
 export function LoginScreen({ staff }: { staff: StaffUser[] }) {

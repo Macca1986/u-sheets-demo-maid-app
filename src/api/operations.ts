@@ -189,7 +189,7 @@ export function reserveSet(
     ...visit,
     outboundSetId: set.id,
   });
-  return save(next, user, `${set.id} is reserved for ${visit.id}. It still has no bag.`);
+  return save(next, user, `${set.id} is allocated to ${visit.customerLabel} · ${visit.id}. It still has no bag.`);
 }
 
 export function releaseReservation(state: SandboxState, user: StaffUser, visitId: string): Outcome {

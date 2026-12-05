@@ -1,5 +1,6 @@
 import { getState, voidReadySet } from "../api/client.ts";
 import { SET_STATUS } from "../domain/labels.ts";
+import { SetQr } from "../features/scan/SetQr.tsx";
 import { Notice } from "./Notice.tsx";
 import { useReport } from "./useReport.ts";
 
@@ -12,7 +13,7 @@ export function ReadyScreen({ onBack }: { onBack: () => void }) {
         <button type="button" className="text-button" onClick={onBack}>
           Back to today
         </button>
-        <p className="lede">Ready sets sit in clean storage. They do not need a bag, and they are not tied to a customer yet.</p>
+        <p className="lede">Ready sets sit in clean storage. Print the set QR and stick it on the wrap. A dispatcher allocates the set to a customer before it goes in a bag.</p>
         <Notice response={response} />
         {ready.length === 0 && <p className="quiet">No ready set is in storage.</p>}
         {ready.map((set) => (
@@ -22,6 +23,10 @@ export function ReadyScreen({ onBack }: { onBack: () => void }) {
             </strong>
             <span>{SET_STATUS[set.status]}</span>
             <span className="quiet">{set.memberIds.length} items · No bag · No customer</span>
+            <SetQr setId={set.id} />
+            <a className="secondary" href={`#label/${set.id}`}>
+              Open printable label
+            </a>
             <button type="button" className="secondary" onClick={() => report(voidReadySet(set.id))}>
               Void set
             </button>

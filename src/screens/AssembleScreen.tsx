@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { beginAssembly, closeSet, getState, scanPiece, undoPiece, voidReadySet } from "../api/client.ts";
 import { lineProgress, packageComplete } from "../domain/package.ts";
 import { ScanBox } from "../features/scan/ScanBox.tsx";
+import { SetQr } from "../features/scan/SetQr.tsx";
 import { Notice } from "./Notice.tsx";
 import { useReport } from "./useReport.ts";
 
 export function AssembleScreen({ onBack }: { onBack: () => void }) {
   const state = getState();
   const [response, report] = useReport();
+  const [finishedId, setFinishedId] = useState<string | null>(null);
   const draft = state.sets.find((set) => set.status === "assembling");
   const members = draft
     ? draft.memberIds.flatMap((id) => {
@@ -26,6 +29,15 @@ export function AssembleScreen({ onBack }: { onBack: () => void }) {
           Back to today
         </button>
         <Notice response={response} />
+        {finishedId && (
+          <>
+            <p className="lede">{finishedId} is ready. Print this code and stick it on the wrapped set. It has no bag and no customer yet.</p>
+            <SetQr setId={finishedId} />
+            <a className="secondary" href={`#label/${finishedId}`}>
+              Open printable label
+            </a>
+          </>
+        )}
         {!draft && (
           <>
             <p className="lede">Scan seven clean king pieces into a new set. It stays in storage with no bag and no customer.</p>
@@ -72,7 +84,13 @@ export function AssembleScreen({ onBack }: { onBack: () => void }) {
               type="button"
               className="primary"
               disabled={!packageComplete(members.map((item) => item.category))}
-              onClick={() => report(closeSet())}
+              onClick={() => {
+                if (!draft) return;
+                const id = draft.id;
+                const result = closeSet();
+                report(result);
+                if (result.result === "applied") setFinishedId(id);
+              }}
             >
               Complete set
             </button>
